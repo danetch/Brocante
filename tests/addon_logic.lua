@@ -83,6 +83,16 @@ print("describe: " .. ns.Pricing.Describe(wool))
 SlashCmdList.BROCANTE("markup 4,5")
 assert(ns.Pricing.GetMarkup() == 4.5)
 
+-- Listing a whole bag set: wool gets a price, the pet has no reference and is skipped
+local groups = ns.Inventory.Groups()
+assert(#groups == 1 and groups[1].name == "Sacs")   -- bank closed: bags only
+local candidates = ns.Listings.Candidates(ns.Inventory.Read(groups[1].ids))
+assert(#candidates == 2)
+local listed, skipped = ns.Listings.ListMany(candidates)
+assert(listed == 1 and skipped == 1, listed .. "/" .. skipped)
+assert(#ns.Listings.Candidates(ns.Inventory.Read(groups[1].ids)) == 1)  -- wool now listed
+ns.Listings.Remove(wool.key)
+
 local types = {}
 for _, e in ipairs(BrocanteDB.events) do types[#types+1] = e.type end
 print("events: " .. table.concat(types, ","))

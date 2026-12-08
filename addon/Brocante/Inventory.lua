@@ -109,6 +109,53 @@ function Inventory.AllSellable()
     return list
 end
 
+function Inventory.IsBankOpen()
+    return bankOpen
+end
+
+-- Reads the given containers now (sellable items only, merged by item key).
+Inventory.Read = function(containerIDs) return ReadContainers(containerIDs) end
+
+-- Purchased tabs of one bank, with their in-game names.
+local function BankTabs(bankType, fallbackIDs, fallbackLabel)
+    local tabs = {}
+    if C_Bank and C_Bank.FetchPurchasedBankTabData and bankType then
+        local ok, data = pcall(C_Bank.FetchPurchasedBankTabData, bankType)
+        if ok and type(data) == "table" then
+            for _, tab in ipairs(data) do
+                tabs[#tabs + 1] = { ids = { tab.ID }, name = tab.name }
+            end
+        end
+    end
+    if #tabs == 0 then
+        for i, id in ipairs(fallbackIDs) do
+            if (C_Container.GetContainerNumSlots(id) or 0) > 0 then
+                tabs[#tabs + 1] = { ids = { id }, name = fallbackLabel .. " " .. i }
+            end
+        end
+    end
+    return tabs
+end
+
+-- Groups of containers that can be listed in one go: the bags, and every bank tab while the bank is open.
+-- Returns an array of { ids = {containerIDs}, name, section }.
+function Inventory.Groups()
+    local L = ns.L
+    local groups = { { ids = BAG_IDS, name = L.LOCATION_BAGS, section = L.LOCATION_BAGS } }
+    if bankOpen then
+        local BT = Enum.BankType or {}
+        for _, tab in ipairs(BankTabs(BT.Character, BANK_IDS, L.LOCATION_BANK)) do
+            tab.section = L.LOCATION_BANK
+            groups[#groups + 1] = tab
+        end
+        for _, tab in ipairs(BankTabs(BT.Account, WARBAND_IDS, L.LOCATION_WARBAND)) do
+            tab.section = L.LOCATION_WARBAND
+            groups[#groups + 1] = tab
+        end
+    end
+    return groups
+end
+
 function Inventory.BankScanned()
     return (ns.char.bank.scannedAt or 0) > 0
 end

@@ -39,7 +39,7 @@ end
 
 -- Creates or updates a listing. `item` comes from Inventory.AllSellable().
 -- Returns true on success, or false and an error message.
-function Listings.Set(item, quantity, priceGold)
+function Listings.Set(item, quantity, priceGold, silent)
     local L = ns.L
     priceGold = tonumber(priceGold)
     quantity = tonumber(quantity) or item.count
@@ -66,8 +66,39 @@ function Listings.Set(item, quantity, priceGold)
     listing.lastSeen = now
 
     ns.LogEvent(isNew and "listing_created" or "listing_updated", Snapshot(listing))
-    ns.Print(L.LISTED, listing.link, listing.quantity, GetMoneyString(listing.price, true))
+    if not silent then
+        ns.Print(L.LISTED, listing.link, listing.quantity, GetMoneyString(listing.price, true))
+    end
     return true
+end
+
+-- Items of a container group that are not listed yet. `items` comes from Inventory.Read().
+function Listings.Candidates(items)
+    local candidates = {}
+    for key, entry in pairs(items) do
+        if not ns.char.listings[key] then
+            candidates[#candidates + 1] = {
+                key = key, link = entry.link, itemID = entry.itemID, icon = entry.icon,
+                count = ns.Inventory.Available(key),
+            }
+        end
+    end
+    return candidates
+end
+
+-- Lists every candidate at its suggested price, for everything the character owns of it.
+-- Items without any price reference are left out. Returns listed, skipped.
+function Listings.ListMany(candidates)
+    local listed, skipped = 0, 0
+    for _, item in ipairs(candidates) do
+        local gold = ns.Pricing.Suggest(item, item.count)
+        if gold and ns.Listings.Set(item, item.count, gold, true) then
+            listed = listed + 1
+        else
+            skipped = skipped + 1
+        end
+    end
+    return listed, skipped
 end
 
 function Listings.Remove(key)

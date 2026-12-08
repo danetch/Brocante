@@ -205,6 +205,55 @@ function UI.Refresh()
 end
 
 ----------------------------------------------------------------------
+-- Listing a whole bag set or bank tab
+----------------------------------------------------------------------
+StaticPopupDialogs["BROCANTE_LIST_GROUP"] = {
+    text = "%s",
+    button1 = YES,
+    button2 = NO,
+    OnAccept = function(_, data)
+        local L = ns.L
+        local listed, skipped = ns.Listings.ListMany(data.candidates)
+        ns.Print(L.GROUP_LISTED, listed, data.name)
+        if skipped > 0 then ns.Print(L.GROUP_SKIPPED, skipped) end
+        UI.Refresh()
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+local function ConfirmListGroup(group)
+    local L = ns.L
+    local candidates = ns.Listings.Candidates(ns.Inventory.Read(group.ids))
+    if #candidates == 0 then
+        ns.Print(L.GROUP_NOTHING, group.name)
+        return
+    end
+    local text = L.CONFIRM_LIST_GROUP:format(#candidates, group.name)
+    StaticPopup_Show("BROCANTE_LIST_GROUP", text, nil, { candidates = candidates, name = group.name })
+end
+
+local function ShowGroupMenu(owner)
+    local L = ns.L
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        local section
+        for _, group in ipairs(ns.Inventory.Groups()) do
+            if group.section ~= section and group.section ~= group.name then
+                root:CreateTitle(group.section)
+            end
+            section = group.section
+            root:CreateButton(group.name, function() ConfirmListGroup(group) end)
+        end
+        if not ns.Inventory.IsBankOpen() then
+            root:CreateDivider()
+            root:CreateTitle(L.MENU_OPEN_BANK)
+        end
+    end)
+end
+
+----------------------------------------------------------------------
 -- Window
 ----------------------------------------------------------------------
 local function CreateWindow()
@@ -236,6 +285,12 @@ local function CreateWindow()
     frame.listedTab:SetPoint("LEFT", frame.allTab, "RIGHT", 6, 0)
     frame.listedTab:SetText(L.FILTER_LISTED)
     frame.listedTab:SetScript("OnClick", function() filter = "listed"; UI.Refresh() end)
+
+    frame.groupButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.groupButton:SetSize(180, 22)
+    frame.groupButton:SetPoint("TOPRIGHT", -14, -32)
+    frame.groupButton:SetText(L.BTN_LIST_GROUP)
+    frame.groupButton:SetScript("OnClick", ShowGroupMenu)
 
     local headers = {
         { L.COL_ITEM, 34 }, { L.COL_OWNED, 288 }, { L.COL_QTY, 335 }, { L.COL_PRICE, 383 },
