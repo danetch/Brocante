@@ -106,16 +106,16 @@ requested ──► reserved ──► sent ──► paid
   /web            site de consultation
   /docs           ce plan, schémas, formats de fichiers
   ```
-- [ ] Rédiger `docs/formats.md` : format des SavedVariables et du fichier `Data.lua` (versionné)
+- [x] Rédiger `docs/formats.md` : format des SavedVariables et du fichier `Data.lua` (versionné)
 - [ ] Tester en jeu le comportement d'un COD envoyé à un joueur hors guilde (délai, expiration, retour)
 
 ### Phase 1 — Addon (hors ligne, testable seul)
-1. **Squelette** : `.toc`, chargement, commande `/broc` (et `/brocante`), SavedVariables par compte et par personnage.
-2. **Inventaire** : scan des sacs, banque, banque de bataillon ; identification fine des objets
+1. ✅ **Squelette** : `.toc`, chargement, commande `/broc` (et `/brocante`), SavedVariables par compte et par personnage.
+2. ✅ **Inventaire** : scan des sacs, banque, banque de bataillon ; identification fine des objets
    (lien complet avec bonus IDs, lien de mascotte pour les mascottes en cage).
-3. **Mise en vente** : interface pour cocher un objet, fixer un prix, retirer une annonce.
+3. ✅ **Mise en vente** : interface pour cocher un objet, fixer un prix, retirer une annonce.
    Stocker `personnage`, `royaume`, `faction`, `itemLink`, `quantité`, `prix`, `last_seen`.
-4. **Détection de disparition** : si un objet mis en vente n'est plus dans l'inventaire
+4. ✅ **Détection de disparition** : si un objet mis en vente n'est plus dans l'inventaire
    (vendu à l'AH, détruit…), le marquer comme retiré.
 5. **Lecture des commandes** depuis `Brocante_Data` : liste « commandes à envoyer » à l'ouverture de la boîte aux lettres.
 6. **Préparation du courrier COD** : un clic remplit destinataire, objet, montant COD et sujet normalisé

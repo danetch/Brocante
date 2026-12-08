@@ -1,0 +1,239 @@
+local _, ns = ...
+
+-- Main window: the character's sellable items and listings, with price entry.
+
+local UI = {}
+ns.UI = UI
+
+local ROW_HEIGHT = 30
+local WIDTH, HEIGHT = 660, 480
+
+local frame, scrollFrame, content, emptyText, footerText
+local rows = {}
+local filter = "all" -- "all" | "listed"
+
+----------------------------------------------------------------------
+-- Rows
+----------------------------------------------------------------------
+local function ShowTooltip(owner, link)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    if not pcall(GameTooltip.SetHyperlink, GameTooltip, link) then
+        GameTooltip:SetText(ns.Items.NameFromLink(link))
+    end
+    GameTooltip:Show()
+end
+
+local function OnListClick(button)
+    local row = button:GetParent()
+    local ok, err = ns.Listings.Set(row.item, row.qtyBox:GetText(), row.priceBox:GetText())
+    if not ok then ns.Print(err) end
+    row.qtyBox:ClearFocus()
+    row.priceBox:ClearFocus()
+    UI.Refresh()
+end
+
+local function OnUnlistClick(button)
+    ns.Listings.Remove(button:GetParent().item.key)
+    UI.Refresh()
+end
+
+local function CreateNumberBox(parent, width, maxLetters)
+    local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    box:SetSize(width, 20)
+    box:SetAutoFocus(false)
+    box:SetNumeric(true)
+    box:SetMaxLetters(maxLetters)
+    box:SetJustifyH("RIGHT")
+    box:SetScript("OnEscapePressed", box.ClearFocus)
+    return box
+end
+
+local function CreateRow(index)
+    local row = CreateFrame("Frame", nil, content)
+    row:SetSize(WIDTH - 60, ROW_HEIGHT)
+    row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
+
+    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg:SetAllPoints()
+    row.bg:SetColorTexture(1, 1, 1, index % 2 == 0 and 0.04 or 0)
+
+    row.iconButton = CreateFrame("Button", nil, row)
+    row.iconButton:SetSize(24, 24)
+    row.iconButton:SetPoint("LEFT", 4, 0)
+    row.icon = row.iconButton:CreateTexture(nil, "ARTWORK")
+    row.icon:SetAllPoints()
+    row.iconButton:SetScript("OnEnter", function(self) ShowTooltip(self, row.item.link) end)
+    row.iconButton:SetScript("OnLeave", GameTooltip_Hide)
+
+    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.name:SetPoint("LEFT", row.iconButton, "RIGHT", 6, 5)
+    row.name:SetWidth(250)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+
+    row.detail = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.detail:SetPoint("LEFT", row.iconButton, "RIGHT", 6, -7)
+    row.detail:SetWidth(250)
+    row.detail:SetJustifyH("LEFT")
+    row.detail:SetWordWrap(false)
+
+    row.count = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.count:SetPoint("LEFT", 290, 0)
+    row.count:SetWidth(30)
+    row.count:SetJustifyH("RIGHT")
+
+    row.qtyBox = CreateNumberBox(row, 36, 4)
+    row.qtyBox:SetPoint("LEFT", 335, 0)
+
+    row.priceBox = CreateNumberBox(row, 70, 7)
+    row.priceBox:SetPoint("LEFT", row.qtyBox, "RIGHT", 12, 0)
+
+    row.listButton = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    row.listButton:SetSize(70, 22)
+    row.listButton:SetPoint("LEFT", row.priceBox, "RIGHT", 6, 0)
+    row.listButton:SetScript("OnClick", OnListClick)
+    row.priceBox:SetScript("OnEnterPressed", function() OnListClick(row.listButton) end)
+    row.qtyBox:SetScript("OnEnterPressed", function() row.priceBox:SetFocus() end)
+
+    row.unlistButton = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    row.unlistButton:SetSize(70, 22)
+    row.unlistButton:SetPoint("LEFT", row.listButton, "RIGHT", 4, 0)
+    row.unlistButton:SetText(ns.L.BTN_UNLIST)
+    row.unlistButton:SetScript("OnClick", OnUnlistClick)
+
+    rows[index] = row
+    return row
+end
+
+local function UpdateRow(row, item)
+    local L = ns.L
+    local listing = ns.Listings.Get(item.key)
+    row.item = item
+
+    row.icon:SetTexture(item.icon or 134400) -- question mark icon
+    row.name:SetText(item.link)
+
+    local detail
+    if listing and listing.status == "missing" then
+        detail = "|cffff4040" .. L.STATUS_MISSING .. "|r"
+    else
+        detail = table.concat(ns.Inventory.Locations(item.key), ", ")
+    end
+    if listing and listing.status == "active" then
+        detail = "|cff40ff40" .. GetMoneyString(listing.price, true) .. "|r  " .. detail
+    end
+    row.detail:SetText(detail)
+
+    row.count:SetText(item.count)
+
+    -- Do not overwrite what the player is typing.
+    if not row.qtyBox:HasFocus() then
+        row.qtyBox:SetText(listing and listing.quantity or item.count)
+    end
+    if not row.priceBox:HasFocus() then
+        row.priceBox:SetText(listing and math.floor(listing.price / 10000) or "")
+    end
+
+    local canList = item.count > 0
+    row.listButton:SetText(listing and L.BTN_UPDATE or L.BTN_LIST)
+    row.listButton:SetEnabled(canList)
+    row.qtyBox:SetEnabled(canList)
+    row.unlistButton:SetShown(listing ~= nil)
+    row:Show()
+end
+
+----------------------------------------------------------------------
+-- Data for the current filter
+----------------------------------------------------------------------
+local function CurrentItems()
+    if filter == "listed" then
+        local items = {}
+        for _, listing in ipairs(ns.Listings.All()) do
+            items[#items + 1] = {
+                key = listing.key, link = listing.link, itemID = listing.itemID,
+                icon = listing.icon, count = ns.Inventory.Available(listing.key),
+            }
+        end
+        return items
+    end
+    return ns.Inventory.AllSellable()
+end
+
+function UI.Refresh()
+    if not frame or not frame:IsShown() then return end
+    local items = CurrentItems()
+    for i, item in ipairs(items) do
+        UpdateRow(rows[i] or CreateRow(i), item)
+    end
+    for i = #items + 1, #rows do
+        rows[i]:Hide()
+    end
+    content:SetHeight(math.max(1, #items * ROW_HEIGHT))
+    emptyText:SetShown(#items == 0)
+    footerText:SetText(ns.Inventory.BankScanned() and "" or ns.L.BANK_NOT_SCANNED)
+    frame.allTab:SetEnabled(filter ~= "all")
+    frame.listedTab:SetEnabled(filter ~= "listed")
+end
+
+----------------------------------------------------------------------
+-- Window
+----------------------------------------------------------------------
+local function CreateWindow()
+    local L = ns.L
+    frame = CreateFrame("Frame", "BrocanteFrame", UIParent, "BasicFrameTemplateWithInset")
+    frame:SetSize(WIDTH, HEIGHT)
+    frame:SetPoint("CENTER")
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetClampedToScreen(true)
+    frame:SetScript("OnShow", UI.Refresh)
+    tinsert(UISpecialFrames, "BrocanteFrame") -- close with Escape
+
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOP", 0, -5)
+    title:SetText(L.WINDOW_TITLE .. " - " .. ns.charKey)
+
+    frame.allTab = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.allTab:SetSize(140, 22)
+    frame.allTab:SetPoint("TOPLEFT", 14, -32)
+    frame.allTab:SetText(L.FILTER_ALL)
+    frame.allTab:SetScript("OnClick", function() filter = "all"; UI.Refresh() end)
+
+    frame.listedTab = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.listedTab:SetSize(140, 22)
+    frame.listedTab:SetPoint("LEFT", frame.allTab, "RIGHT", 6, 0)
+    frame.listedTab:SetText(L.FILTER_LISTED)
+    frame.listedTab:SetScript("OnClick", function() filter = "listed"; UI.Refresh() end)
+
+    local headers = {
+        { L.COL_ITEM, 34 }, { L.COL_OWNED, 288 }, { L.COL_QTY, 335 }, { L.COL_PRICE, 383 },
+    }
+    for _, h in ipairs(headers) do
+        local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        fs:SetPoint("TOPLEFT", 14 + h[2], -62)
+        fs:SetText(h[1])
+    end
+
+    scrollFrame = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+    scrollFrame:SetPoint("TOPLEFT", 14, -78)
+    scrollFrame:SetPoint("BOTTOMRIGHT", -34, 34)
+
+    content = CreateFrame("Frame", nil, scrollFrame)
+    content:SetSize(WIDTH - 60, 1)
+    scrollFrame:SetScrollChild(content)
+
+    emptyText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    emptyText:SetPoint("CENTER", scrollFrame)
+    emptyText:SetText(L.EMPTY_LIST)
+
+    footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    footerText:SetPoint("BOTTOMLEFT", 16, 14)
+end
+
+function UI.Toggle()
+    if not frame then CreateWindow() end
+    frame:SetShown(not frame:IsShown())
+end

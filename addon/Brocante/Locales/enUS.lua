@@ -1,0 +1,36 @@
+local _, ns = ...
+
+-- English strings are the reference: any key missing from another locale falls back here.
+ns.L_enUS = {
+    ADDON_LOADED          = "Brocante loaded. Type /broc to open the window.",
+    HELP_HEADER           = "Brocante commands:",
+    HELP_TOGGLE           = "/broc - open or close the window",
+    HELP_SCAN             = "/broc scan - rescan your bags (and bank if it is open)",
+    HELP_LIST             = "/broc list - print your active listings",
+    HELP_HELP             = "/broc help - show this help",
+    SCAN_DONE             = "Scan done: %d sellable item(s) found.",
+    NO_LISTINGS           = "You have no active listing on this character.",
+    LISTINGS_HEADER       = "Your listings on %s:",
+    LISTED                = "Listed: %s x%d for %s.",
+    UNLISTED              = "Listing removed: %s.",
+    INVALID_PRICE         = "Enter a price in gold greater than 0.",
+    MISSING_WARNING       = "%s is listed but no longer in your bags or bank.",
+
+    WINDOW_TITLE          = "Brocante",
+    COL_ITEM              = "Item",
+    COL_OWNED             = "Owned",
+    COL_QTY               = "To sell",
+    COL_PRICE             = "Price (gold)",
+    BTN_LIST              = "List",
+    BTN_UPDATE            = "Update",
+    BTN_UNLIST            = "Remove",
+    FILTER_ALL            = "All my items",
+    FILTER_LISTED         = "My listings",
+    STATUS_MISSING        = "missing",
+    BANK_NOT_SCANNED      = "Open your bank once to include its contents.",
+    EMPTY_LIST            = "Nothing to show.",
+    PENDING_ORDERS        = "%d order(s) waiting to be sent.",
+    LOCATION_BAGS         = "Bags",
+    LOCATION_BANK         = "Bank",
+    LOCATION_WARBAND      = "Warband bank",
+}

@@ -1,0 +1,8 @@
+## Interface: 120105, 120100
+## Title: Brocante (data)
+## Notes: Data written by the Brocante companion app. Do not edit by hand.
+## Notes-frFR: Données écrites par l'app compagnon Brocante. Ne pas modifier à la main.
+## Author: danetch
+## Version: @project-version@
+
+Data.lua

@@ -1,0 +1,159 @@
+local ADDON_NAME, ns = ...
+
+----------------------------------------------------------------------
+-- Localisation: client locale, with English fallback for missing keys
+----------------------------------------------------------------------
+local locale = GetLocale()
+local strings = (locale == "frFR" and ns.L_frFR) or {}
+ns.L = setmetatable(strings, { __index = ns.L_enUS })
+local L = ns.L
+
+ns.DB_VERSION = 1
+ns.MAX_EVENTS = 500 -- journal size cap; the companion app consumes and acknowledges events
+
+----------------------------------------------------------------------
+-- Helpers
+----------------------------------------------------------------------
+function ns.Print(fmt, ...)
+    local msg = select("#", ...) > 0 and fmt:format(...) or fmt
+    print("|cffd9a441Brocante|r " .. msg)
+end
+
+function ns.Now()
+    return GetServerTime()
+end
+
+-- "Name-Realm" with the normalized realm (no spaces), the format used for mail recipients.
+function ns.CharacterKey()
+    local name = UnitName("player")
+    local realm = GetNormalizedRealmName()
+    return name .. "-" .. realm
+end
+
+----------------------------------------------------------------------
+-- Saved variables
+----------------------------------------------------------------------
+-- BrocanteDB = {
+--   version    = 1,
+--   characters = { ["Name-Realm"] = <character> },
+--   warband    = { items = {...}, scannedAt = ts },   -- shared by all characters
+--   events     = { {id, ts, type, character, ...} },  -- journal read by the companion app
+--   nextEventId = n,
+-- }
+-- <character> = {
+--   name, realm, faction, class,
+--   bags  = { items = {...}, scannedAt = ts },
+--   bank  = { items = {...}, scannedAt = ts },
+--   listings = { [itemKey] = <listing> },
+-- }
+local function InitDB()
+    BrocanteDB = BrocanteDB or {}
+    local db = BrocanteDB
+    db.version = db.version or ns.DB_VERSION
+    db.characters = db.characters or {}
+    db.warband = db.warband or { items = {}, scannedAt = 0 }
+    db.events = db.events or {}
+    db.nextEventId = db.nextEventId or 1
+
+    local key = ns.CharacterKey()
+    local char = db.characters[key] or {}
+    char.name = UnitName("player")
+    char.realm = GetNormalizedRealmName()
+    char.realmName = GetRealmName()
+    char.faction = UnitFactionGroup("player")
+    char.class = select(2, UnitClass("player"))
+    char.bags = char.bags or { items = {}, scannedAt = 0 }
+    char.bank = char.bank or { items = {}, scannedAt = 0 }
+    char.listings = char.listings or {}
+    db.characters[key] = char
+
+    ns.db = db
+    ns.char = char
+    ns.charKey = key
+end
+
+-- Append an entry to the journal that the companion app uploads to the server.
+function ns.LogEvent(eventType, data)
+    local db = ns.db
+    local entry = data or {}
+    entry.id = db.nextEventId
+    entry.ts = ns.Now()
+    entry.type = eventType
+    entry.character = ns.charKey
+    db.nextEventId = db.nextEventId + 1
+    table.insert(db.events, entry)
+    while #db.events > ns.MAX_EVENTS do
+        table.remove(db.events, 1)
+    end
+end
+
+----------------------------------------------------------------------
+-- Data from the server, written by the companion app (Brocante_Data addon)
+----------------------------------------------------------------------
+function ns.GetServerData()
+    local data = BrocanteData
+    if type(data) ~= "table" then return nil end
+    return data
+end
+
+----------------------------------------------------------------------
+-- Events
+----------------------------------------------------------------------
+local frame = CreateFrame("Frame")
+ns.eventFrame = frame
+
+local handlers = {}
+ns.handlers = handlers
+
+function ns.RegisterEvent(event, fn)
+    handlers[event] = handlers[event] or {}
+    table.insert(handlers[event], fn)
+    frame:RegisterEvent(event)
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+    local list = handlers[event]
+    if not list then return end
+    for _, fn in ipairs(list) do
+        fn(event, ...)
+    end
+end)
+
+ns.RegisterEvent("ADDON_LOADED", function(_, name)
+    if name ~= ADDON_NAME then return end
+    InitDB()
+end)
+
+ns.RegisterEvent("PLAYER_LOGIN", function()
+    ns.Print(L.ADDON_LOADED)
+    -- Give the client a moment to load bag contents, otherwise listings
+    -- would briefly be seen as missing.
+    C_Timer.After(3, function() ns.Inventory.ScanNow() end)
+    local data = ns.GetServerData()
+    local pending = data and data.ordersToSend and #data.ordersToSend or 0
+    if pending > 0 then ns.Print(L.PENDING_ORDERS, pending) end
+end)
+
+----------------------------------------------------------------------
+-- Slash commands
+----------------------------------------------------------------------
+SLASH_BROCANTE1 = "/broc"
+SLASH_BROCANTE2 = "/brocante"
+
+SlashCmdList.BROCANTE = function(msg)
+    local cmd = strtrim(msg or ""):lower()
+    if cmd == "" then
+        ns.UI.Toggle()
+    elseif cmd == "scan" then
+        local count = ns.Inventory.ScanNow()
+        ns.Print(L.SCAN_DONE, count)
+    elseif cmd == "list" then
+        ns.Listings.PrintActive()
+    else
+        ns.Print(L.HELP_HEADER)
+        ns.Print(L.HELP_TOGGLE)
+        ns.Print(L.HELP_SCAN)
+        ns.Print(L.HELP_LIST)
+        ns.Print(L.HELP_HELP)
+    end
+end
