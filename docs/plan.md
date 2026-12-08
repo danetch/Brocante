@@ -96,7 +96,7 @@ requested ──► reserved ──► sent ──► paid
 - [x] Choisir le nom : **Brocante**
 - [ ] Vérifier que le nom est libre sur CurseForge / Wago
 - [x] Créer le repo GitHub (`danetch/Brocante`)
-- [ ] Choisir la licence (MIT ou GPL-3.0)
+- [x] Licence : GPL-3.0 (addon, app, site), AGPL-3.0 (serveur)
 - [ ] Structure du repo :
   ```
   /addon          addon principal
