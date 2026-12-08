@@ -1,4 +1,4 @@
-local ADDON_NAME, ns = ...
+local _, ns = ...
 
 ----------------------------------------------------------------------
 -- Localisation: client locale, with English fallback for missing keys
@@ -24,10 +24,13 @@ function ns.Now()
 end
 
 -- "Name-Realm" with the normalized realm (no spaces), the format used for mail recipients.
+-- GetNormalizedRealmName() can return nil early in the loading process, hence the fallback.
+function ns.RealmName()
+    return GetNormalizedRealmName() or (GetRealmName() or ""):gsub("[%s%-]", "")
+end
+
 function ns.CharacterKey()
-    local name = UnitName("player")
-    local realm = GetNormalizedRealmName()
-    return name .. "-" .. realm
+    return UnitName("player") .. "-" .. ns.RealmName()
 end
 
 ----------------------------------------------------------------------
@@ -58,7 +61,7 @@ local function InitDB()
     local key = ns.CharacterKey()
     local char = db.characters[key] or {}
     char.name = UnitName("player")
-    char.realm = GetNormalizedRealmName()
+    char.realm = ns.RealmName()
     char.realmName = GetRealmName()
     char.faction = UnitFactionGroup("player")
     char.class = select(2, UnitClass("player"))
@@ -119,12 +122,11 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
 end)
 
-ns.RegisterEvent("ADDON_LOADED", function(_, name)
-    if name ~= ADDON_NAME then return end
-    InitDB()
-end)
-
+-- Character data (name, realm, faction) is only reliable once the player is in the world,
+-- so the saved variables are initialized at PLAYER_LOGIN rather than ADDON_LOADED.
+-- This handler is registered first, so it runs before any other PLAYER_LOGIN handler.
 ns.RegisterEvent("PLAYER_LOGIN", function()
+    InitDB()
     ns.Print(L.ADDON_LOADED)
     -- Give the client a moment to load bag contents, otherwise listings
     -- would briefly be seen as missing.
@@ -141,6 +143,7 @@ SLASH_BROCANTE1 = "/broc"
 SLASH_BROCANTE2 = "/brocante"
 
 SlashCmdList.BROCANTE = function(msg)
+    if not ns.char then return end -- not logged in yet
     local cmd = strtrim(msg or ""):lower()
     if cmd == "" then
         ns.UI.Toggle()

@@ -41,7 +41,6 @@ bags[0][2] = { hyperlink = link1b, itemID = 2589, stackCount = 2, isBound = fals
 bags[0][3] = { hyperlink = pet, itemID = 82800, stackCount = 1, isBound = false }
 bags[0][4] = { hyperlink = "|Hitem:999|h[Quête]|h", itemID = 999, stackCount = 1, isBound = false }
 
-fire("ADDON_LOADED", "Brocante")
 fire("PLAYER_LOGIN")
 local all = ns.Inventory.AllSellable()
 print("sellable", #all)
