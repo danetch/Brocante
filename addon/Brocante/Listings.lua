@@ -101,12 +101,26 @@ function Listings.ListMany(candidates)
     return listed, skipped
 end
 
-function Listings.Remove(key)
+function Listings.Remove(key, silent)
     local listing = ns.char.listings[key]
     if not listing then return end
     ns.char.listings[key] = nil
     ns.LogEvent("listing_removed", { key = key, link = listing.link })
-    ns.Print(ns.L.UNLISTED, listing.link)
+    if not silent then ns.Print(ns.L.UNLISTED, listing.link) end
+end
+
+function Listings.Count()
+    local n = 0
+    for _ in pairs(ns.char.listings) do n = n + 1 end
+    return n
+end
+
+-- Removes every listing of the current character. Returns how many were removed.
+function Listings.RemoveAll()
+    local keys = {}
+    for key in pairs(ns.char.listings) do keys[#keys + 1] = key end
+    for _, key in ipairs(keys) do Listings.Remove(key, true) end
+    return #keys
 end
 
 -- Compares listings with what the character can actually reach after a scan.

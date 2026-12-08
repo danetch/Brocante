@@ -137,11 +137,11 @@ local function BankTabs(bankType, fallbackIDs, fallbackLabel)
     return tabs
 end
 
--- Groups of containers that can be listed in one go: the bags, and every bank tab while the bank is open.
+-- Bank tabs that can be listed in one go (only while the bank is open).
 -- Returns an array of { ids = {containerIDs}, name, section }.
 function Inventory.Groups()
     local L = ns.L
-    local groups = { { ids = BAG_IDS, name = L.LOCATION_BAGS, section = L.LOCATION_BAGS } }
+    local groups = {}
     if bankOpen then
         local BT = Enum.BankType or {}
         for _, tab in ipairs(BankTabs(BT.Character, BANK_IDS, L.LOCATION_BANK)) do

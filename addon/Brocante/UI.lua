@@ -202,6 +202,7 @@ function UI.Refresh()
     footerText:SetText(ns.Inventory.BankScanned() and "" or ns.L.BANK_NOT_SCANNED)
     frame.allTab:SetEnabled(filter ~= "all")
     frame.listedTab:SetEnabled(filter ~= "listed")
+    frame.unlistAllButton:SetEnabled(ns.Listings.Count() > 0)
 end
 
 ----------------------------------------------------------------------
@@ -224,6 +225,29 @@ StaticPopupDialogs["BROCANTE_LIST_GROUP"] = {
     preferredIndex = 3,
 }
 
+StaticPopupDialogs["BROCANTE_UNLIST_ALL"] = {
+    text = "%s",
+    button1 = YES,
+    button2 = NO,
+    OnAccept = function()
+        ns.Print(ns.L.UNLISTED_ALL, ns.Listings.RemoveAll())
+        UI.Refresh()
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+local function ConfirmUnlistAll()
+    local count = ns.Listings.Count()
+    if count == 0 then
+        ns.Print(ns.L.NO_LISTINGS)
+        return
+    end
+    StaticPopup_Show("BROCANTE_UNLIST_ALL", ns.L.CONFIRM_UNLIST_ALL:format(count))
+end
+
 local function ConfirmListGroup(group)
     local L = ns.L
     local candidates = ns.Listings.Candidates(ns.Inventory.Read(group.ids))
@@ -238,17 +262,17 @@ end
 local function ShowGroupMenu(owner)
     local L = ns.L
     MenuUtil.CreateContextMenu(owner, function(_, root)
+        if not ns.Inventory.IsBankOpen() then
+            root:CreateTitle(L.MENU_OPEN_BANK)
+            return
+        end
         local section
         for _, group in ipairs(ns.Inventory.Groups()) do
-            if group.section ~= section and group.section ~= group.name then
+            if group.section ~= section then
                 root:CreateTitle(group.section)
             end
             section = group.section
             root:CreateButton(group.name, function() ConfirmListGroup(group) end)
-        end
-        if not ns.Inventory.IsBankOpen() then
-            root:CreateDivider()
-            root:CreateTitle(L.MENU_OPEN_BANK)
         end
     end)
 end
@@ -291,6 +315,12 @@ local function CreateWindow()
     frame.groupButton:SetPoint("TOPRIGHT", -14, -32)
     frame.groupButton:SetText(L.BTN_LIST_GROUP)
     frame.groupButton:SetScript("OnClick", ShowGroupMenu)
+
+    frame.unlistAllButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.unlistAllButton:SetSize(110, 22)
+    frame.unlistAllButton:SetPoint("BOTTOMRIGHT", -14, 8)
+    frame.unlistAllButton:SetText(L.BTN_UNLIST_ALL)
+    frame.unlistAllButton:SetScript("OnClick", ConfirmUnlistAll)
 
     local headers = {
         { L.COL_ITEM, 34 }, { L.COL_OWNED, 288 }, { L.COL_QTY, 335 }, { L.COL_PRICE, 383 },

@@ -113,7 +113,7 @@ requested ──► reserved ──► sent ──► paid
 1. ✅ **Squelette** : `.toc`, chargement, commande `/broc` (et `/brocante`), SavedVariables par compte et par personnage.
 2. ✅ **Inventaire** : scan des sacs, banque, banque de bataillon ; identification fine des objets
    (lien complet avec bonus IDs, lien de mascotte pour les mascottes en cage).
-3. ✅ **Mise en vente** : interface pour cocher un objet, fixer un prix (suggestion Auctionator ou prix PNJ × multiplicateur), retirer une annonce ; mise en vente d'un sac ou d'un onglet de banque entier.
+3. ✅ **Mise en vente** : interface pour cocher un objet, fixer un prix (suggestion Auctionator ou prix PNJ × multiplicateur), retirer une annonce ; mise en vente d'un onglet de banque entier, retrait de toutes les annonces.
    Stocker `personnage`, `royaume`, `faction`, `itemLink`, `quantité`, `prix`, `last_seen`.
 4. ✅ **Détection de disparition** : si un objet mis en vente n'est plus dans l'inventaire
    (vendu à l'AH, détruit…), le marquer comme retiré.
