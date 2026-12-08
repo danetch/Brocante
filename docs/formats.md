@@ -47,6 +47,7 @@ BrocanteDB = {
     },
   },
   warband = { scannedAt = 1765200000, items = { ... } },     -- banque de bataillon, commune au compte
+  settings = { vendorMarkup = 3 },                           -- multiplicateur du prix PNJ (/broc markup)
   events = {
     { id = 41, ts = 1765200000, type = "listing_created", character = "Danetch-Ysondre",
       key, link, itemID, quantity, price, status },

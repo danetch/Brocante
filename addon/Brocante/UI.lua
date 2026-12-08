@@ -10,6 +10,7 @@ local WIDTH, HEIGHT = 660, 480
 
 local frame, scrollFrame, content, emptyText, footerText
 local rows = {}
+local FillSuggestedPrice -- defined below
 local filter = "all" -- "all" | "listed"
 
 ----------------------------------------------------------------------
@@ -35,6 +36,13 @@ end
 local function OnUnlistClick(button)
     ns.Listings.Remove(button:GetParent().item.key)
     UI.Refresh()
+end
+
+-- Pre-fills the price box with the suggestion for the quantity currently typed.
+FillSuggestedPrice = function(row)
+    local quantity = tonumber(row.qtyBox:GetText()) or row.item.count
+    local gold = ns.Pricing.Suggest(row.item, quantity)
+    row.priceBox:SetText(gold or "")
 end
 
 local function CreateNumberBox(parent, width, maxLetters)
@@ -94,6 +102,12 @@ local function CreateRow(index)
     row.listButton:SetScript("OnClick", OnListClick)
     row.priceBox:SetScript("OnEnterPressed", function() OnListClick(row.listButton) end)
     row.qtyBox:SetScript("OnEnterPressed", function() row.priceBox:SetFocus() end)
+    row.qtyBox:SetScript("OnTextChanged", function(_, userInput)
+        if userInput and row.autoPrice then FillSuggestedPrice(row) end
+    end)
+    row.priceBox:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then row.autoPrice = self:GetText() == "" end
+    end)
 
     row.unlistButton = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
     row.unlistButton:SetSize(70, 22)
@@ -108,6 +122,11 @@ end
 local function UpdateRow(row, item)
     local L = ns.L
     local listing = ns.Listings.Get(item.key)
+    if not row.item or row.item.key ~= item.key then
+        -- Row reused for another item: forget what was typed for the previous one.
+        row.priceBox:SetText("")
+        row.qtyBox:SetText("")
+    end
     row.item = item
 
     row.icon:SetTexture(item.icon or 134400) -- question mark icon
@@ -121,6 +140,9 @@ local function UpdateRow(row, item)
     end
     if listing and listing.status == "active" then
         detail = "|cff40ff40" .. GetMoneyString(listing.price, true) .. "|r  " .. detail
+    else
+        local reference = ns.Pricing.Describe(item)
+        if reference ~= "" then detail = detail .. "  |cffbbbbbb" .. reference .. "|r" end
     end
     row.detail:SetText(detail)
 
@@ -131,7 +153,14 @@ local function UpdateRow(row, item)
         row.qtyBox:SetText(listing and listing.quantity or item.count)
     end
     if not row.priceBox:HasFocus() then
-        row.priceBox:SetText(listing and math.floor(listing.price / 10000) or "")
+        if listing then
+            row.autoPrice = false
+            row.priceBox:SetText(math.floor(listing.price / 10000))
+        else
+            -- No listing yet: suggest a price, until the player types one.
+            if row.priceBox:GetText() == "" then row.autoPrice = true end
+            if row.autoPrice then FillSuggestedPrice(row) end
+        end
     end
 
     local canList = item.count > 0

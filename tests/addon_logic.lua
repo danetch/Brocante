@@ -24,10 +24,14 @@ C_Container = {
   GetContainerNumSlots = function(b) return bags[b] and 4 or 0 end,
   GetContainerItemInfo = function(b, s) return bags[b] and bags[b][s] end,
 }
-C_Item = { GetItemInfoInstant = function(id) return id, "", "", "", 0, id == 999 and 12 or 4 end }
+C_Item = {
+  GetItemInfoInstant = function(id) return id, "", "", "", 0, id == 999 and 12 or 4 end,
+  GetItemInfo = function(link) if link:find("2589") then return "x",link,1,1,1,"","",20,"","",1500 end return nil end,
+  RequestLoadItemDataByID = function() end,
+}
 
 local ns = {}
-for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Inventory.lua","Listings.lua"}) do
+for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Pricing.lua","Inventory.lua","Listings.lua"}) do
   assert(loadfile((ROOT or "./") .. "addon/Brocante/"..f))("Brocante", ns)
 end
 ns.UI = { Refresh = function() end }
@@ -63,6 +67,21 @@ bags[0][2] = { hyperlink = link1b, itemID = 2589, stackCount = 2, isBound = fals
 assert(ns.char.listings[wool.key].status == "active")
 ns.Listings.Remove(wool.key)
 assert(ns.char.listings[wool.key] == nil)
+
+-- Pricing: vendor x markup, then Auctionator when available
+assert(ns.Pricing.Suggest(wool, 2) == 1)            -- 1500 * 3 * 2 = 9000 copper -> rounded up to 1 gold
+ns.Pricing.SetMarkup(10)
+assert(ns.Pricing.Suggest(wool, 2) == 3)            -- 30000 copper -> 3 gold
+Auctionator = { API = { v1 = {
+  GetAuctionPriceByItemLink = function(_, link) return link:find("2589") and 125000 or nil end,
+  GetAuctionAgeByItemLink = function() return 2 end,
+} } }
+local gold, source = ns.Pricing.Suggest(wool, 2)
+assert(gold == 25 and source == "ah")
+assert(ns.Pricing.Suggest({ link = pet, itemID = 82800, count = 1 }) == nil)  -- no data for the pet
+print("describe: " .. ns.Pricing.Describe(wool))
+SlashCmdList.BROCANTE("markup 4,5")
+assert(ns.Pricing.GetMarkup() == 4.5)
 
 local types = {}
 for _, e in ipairs(BrocanteDB.events) do types[#types+1] = e.type end

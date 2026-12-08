@@ -40,6 +40,7 @@ end
 --   version    = 1,
 --   characters = { ["Name-Realm"] = <character> },
 --   warband    = { items = {...}, scannedAt = ts },   -- shared by all characters
+--   settings   = { vendorMarkup = 3 },
 --   events     = { {id, ts, type, character, ...} },  -- journal read by the companion app
 --   nextEventId = n,
 -- }
@@ -57,6 +58,7 @@ local function InitDB()
     db.warband = db.warband or { items = {}, scannedAt = 0 }
     db.events = db.events or {}
     db.nextEventId = db.nextEventId or 1
+    db.settings = db.settings or {}
 
     local key = ns.CharacterKey()
     local char = db.characters[key] or {}
@@ -152,11 +154,19 @@ SlashCmdList.BROCANTE = function(msg)
         ns.Print(L.SCAN_DONE, count)
     elseif cmd == "list" then
         ns.Listings.PrintActive()
+    elseif cmd:match("^markup") then
+        local value = tonumber((cmd:match("^markup%s+([%d%.,]+)") or ""):gsub(",", "."), nil)
+        if value and value > 0 then
+            ns.Pricing.SetMarkup(value)
+            ns.UI.Refresh()
+        end
+        ns.Print(L.MARKUP_CURRENT, ns.Pricing.GetMarkup())
     else
         ns.Print(L.HELP_HEADER)
         ns.Print(L.HELP_TOGGLE)
         ns.Print(L.HELP_SCAN)
         ns.Print(L.HELP_LIST)
+        ns.Print(L.HELP_MARKUP)
         ns.Print(L.HELP_HELP)
     end
 end
