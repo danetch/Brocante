@@ -41,6 +41,8 @@ end
 --   characters = { ["Name-Realm"] = <character> },
 --   warband    = { items = {...}, scannedAt = ts },   -- shared by all characters
 --   settings   = { vendorMarkup = 3 },
+--   testOrders = { <order> },                         -- created with /broc test
+--   orderState = { [orderId] = { status, sentAt, paidAt, ... } },
 --   events     = { {id, ts, type, character, ...} },  -- journal read by the companion app
 --   nextEventId = n,
 -- }
@@ -59,6 +61,8 @@ local function InitDB()
     db.events = db.events or {}
     db.nextEventId = db.nextEventId or 1
     db.settings = db.settings or {}
+    db.testOrders = db.testOrders or {}
+    db.orderState = db.orderState or {}
 
     local key = ns.CharacterKey()
     local char = db.characters[key] or {}
@@ -133,8 +137,7 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
     -- Give the client a moment to load bag contents, otherwise listings
     -- would briefly be seen as missing.
     C_Timer.After(3, function() ns.Inventory.ScanNow() end)
-    local data = ns.GetServerData()
-    local pending = data and data.ordersToSend and #data.ordersToSend or 0
+    local pending = #ns.Orders.ToSend()
     if pending > 0 then ns.Print(L.PENDING_ORDERS, pending) end
 end)
 
@@ -154,6 +157,13 @@ SlashCmdList.BROCANTE = function(msg)
         ns.Print(L.SCAN_DONE, count)
     elseif cmd == "list" then
         ns.Listings.PrintActive()
+    elseif cmd:match("^test") then
+        local arg = strtrim(msg):match("^%S+%s+(%S+)")
+        if arg and arg:lower() == "clear" then
+            ns.Orders.ClearTests()
+        else
+            ns.Orders.CreateTest(arg)
+        end
     elseif cmd:match("^markup") then
         local value = tonumber((cmd:match("^markup%s+([%d%.,]+)") or ""):gsub(",", "."), nil)
         if value and value > 0 then
@@ -167,6 +177,7 @@ SlashCmdList.BROCANTE = function(msg)
         ns.Print(L.HELP_SCAN)
         ns.Print(L.HELP_LIST)
         ns.Print(L.HELP_MARKUP)
+        ns.Print(L.HELP_TEST)
         ns.Print(L.HELP_HELP)
     end
 end

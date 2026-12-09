@@ -17,6 +17,8 @@ local BAG_IDS = {
     BI.ReagentBag or 5,
 }
 
+Inventory.BAG_IDS = BAG_IDS
+
 local BANK_IDS = {}
 for i = 1, 6 do
     BANK_IDS[i] = BI["CharacterBankTab_" .. i] or (5 + i)

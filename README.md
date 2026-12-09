@@ -15,6 +15,14 @@ Copier (ou lier) les deux dossiers dans `World of Warcraft/_retail_/Interface/Ad
 En jeu : `/broc` ouvre la fenêtre, `/broc help` liste les commandes.
 Ouvrir la banque une fois pour que son contenu (et celui de la banque de bataillon) soit pris en compte.
 
+Pour tester le circuit d'une commande sans serveur, avec deux personnages du même compte
+(même groupe de royaumes, même faction) :
+
+1. Sur le vendeur, mettre un objet en vente puis `/broc test Acheteur-Royaume`.
+2. Ouvrir la boîte aux lettres : « Préparer », vérifier, « Envoyer ».
+3. Sur l'acheteur, ouvrir la boîte aux lettres : le courrier est vérifié, puis payé en prenant l'objet.
+4. Revenir sur le vendeur pour recevoir le paiement. `/broc test clear` efface les commandes de test.
+
 Tests de la logique hors jeu (Lua 5.1) : `lua5.1 tests/addon_logic.lua`
 
 ## Licence

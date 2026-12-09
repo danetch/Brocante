@@ -47,7 +47,9 @@ BrocanteDB = {
     },
   },
   warband = { scannedAt = 1765200000, items = { ... } },     -- banque de bataillon, commune au compte
-  settings = { vendorMarkup = 3 },                           -- multiplicateur du prix PNJ (/broc markup)
+  settings = { vendorMarkup = 3 },
+  testOrders = { ... },                                      -- commandes de test (/broc test)
+  orderState = { ["4821"] = { status = "sent", sentAt = 1765200000 } },                           -- multiplicateur du prix PNJ (/broc markup)
   events = {
     { id = 41, ts = 1765200000, type = "listing_created", character = "Danetch-Ysondre",
       key, link, itemID, quantity, price, status },
@@ -65,8 +67,7 @@ BrocanteDB = {
 | `listing_removed` | `key, link` | Annonce retirée par le joueur |
 
 Le journal est plafonné à 500 entrées. L'app retient le dernier `id` envoyé au serveur et
-n'envoie que les suivants. Les événements liés aux commandes (envoi, paiement, retour) seront
-ajoutés en phase 1, étapes 6 à 8.
+n'envoie que les suivants. Les événements liés aux commandes sont décrits plus bas.
 
 L'état complet (`listings`) fait foi : le journal sert à l'historique et au rapprochement,
 l'app peut toujours renvoyer l'état complet en cas de doute.
@@ -77,9 +78,36 @@ l'app peut toujours renvoyer l'état complet en cas de doute.
 BrocanteData = {
   version = 1,
   generatedAt = 1765200000,
-  ordersToSend = {
-    -- à définir en phase 1, étape 5 :
-    -- { orderId, character, key, link, quantity, price, buyer = "Nom-Royaume", reservedUntil },
+  orders = {
+    {
+      id = "4821",                  -- apparaît dans le sujet du courrier : "[Broc] #4821 <nom de l'objet>"
+      seller = "Lofo-Ysondre",      -- le personnage qui envoie
+      buyer = "Lofocet-Ysondre",    -- le personnage qui reçoit et paie
+      key, link, itemID,
+      quantity = 2,
+      price = 70000,                -- cuivre, montant du contre-remboursement pour le lot
+    },
   },
 }
 ```
+
+Une même liste sert aux deux côtés : l'addon n'affiche à un personnage que les commandes
+dont il est le vendeur (à envoyer) ou l'acheteur (à vérifier à la réception).
+
+Les commandes de test (`/broc test Nom-Royaume`) ont le même format, avec `test = true`,
+et sont stockées dans `BrocanteDB.testOrders`. Elles ne doivent pas être envoyées au serveur.
+
+## Suivi des commandes
+
+Ce qui arrive à une commande sur ce compte est conservé dans `BrocanteDB.orderState[id]`
+(`status`, `<status>At`, champs éventuels) et journalisé :
+
+| Événement | Côté | Déclencheur |
+|---|---|---|
+| `order_sent` | vendeur | envoi réussi d'un courrier dont le sujet porte `[Broc] #id` |
+| `order_mismatch` | acheteur | courrier COD reçu qui ne correspond pas à la commande (`reasons`) |
+| `order_paid` | acheteur | objet d'un courrier COD pris, donc payé (`amount`) |
+| `order_payment_received` | vendeur | courrier de paiement reçu (`amount`) |
+| `order_returned` | vendeur | courrier revenu impayé avec ses objets |
+
+Chaque événement porte `orderId, seller, buyer`.

@@ -18,6 +18,18 @@ local events = {}
 local frameMock = { RegisterEvent=function(self,e) end, SetScript=function(self,_,fn) self.fn=fn end }
 function CreateFrame() return frameMock end
 SlashCmdList = {}
+local hooks = {}
+function hooksecurefunc(name, fn) hooks[name] = fn end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+function InCombatLockdown() return false end
+function SendMail() end
+function TakeInboxItem() end
+local inbox = {}
+function GetInboxNumItems() return #inbox end
+function GetInboxHeaderInfo(i) local m = inbox[i]
+  return nil, nil, m.sender, m.subject, m.money or 0, m.cod or 0, 3, m.items and #m.items > 0, false, m.returned end
+function GetInboxItemLink(i, a) local it = inbox[i].items and inbox[i].items[a]; return it and it.link end
+function GetInboxItem(i, a) local it = inbox[i].items[a]; return "n", 1, 1, it.count end
 UISpecialFrames = {}
 local bags = { [0] = {} }
 C_Container = {
@@ -31,7 +43,7 @@ C_Item = {
 }
 
 local ns = {}
-for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Pricing.lua","Inventory.lua","Listings.lua"}) do
+for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Pricing.lua","Inventory.lua","Listings.lua","Orders.lua","Mail.lua"}) do
   assert(loadfile((ROOT or "./") .. "addon/Brocante/"..f))("Brocante", ns)
 end
 ns.UI = { Refresh = function() end }
@@ -92,6 +104,46 @@ assert(listed == 1 and skipped == 1, listed .. "/" .. skipped)
 assert(#ns.Listings.Candidates(ns.Inventory.Read({ 0 })) == 1)  -- wool now listed
 assert(ns.Listings.Count() == 1)
 assert(ns.Listings.RemoveAll() == 1 and ns.Listings.Count() == 0)
+
+-- Orders: test order from the first active listing, then the inbox checks on both sides
+local O = ns.Orders
+assert(O.SameCharacter("Lofocet-ysondre", "Lofocet-Ysondre"))
+assert(O.SameCharacter("Lofocet", "Lofocet-Ysondre"))
+assert(not O.SameCharacter("Lofo", "Lofocet-Ysondre"))
+assert(ns.Listings.Set(wool, 2, 7))
+SlashCmdList.BROCANTE("test Lofocet-ysondre")
+local order = ns.db.testOrders[1]
+assert(order and order.id == "T1" and order.quantity == 2 and order.price == 70000)
+assert(#O.ToSend() == 1)
+assert(O.FromSubject("Paiement contre remboursement : " .. O.SubjectFor(order)) == order)
+
+-- Seller sends: the SendMail hook records the subject, success marks the order as sent
+hooks.SendMail("Lofocet-ysondre", O.SubjectFor(order))
+fire("MAIL_SEND_SUCCESS")
+assert(O.State("T1").status == "sent" and #O.ToSend() == 0)
+
+-- Buyer side (switch character): matching mail, then a wrong one
+ns.charKey = "Lofocet-Ysondre"
+inbox[1] = { sender = "Danetch", subject = O.SubjectFor(order), cod = 70000,
+             items = { { link = link1b, count = 2 } } }
+local ok = ns.Mail.Verify(1, order); assert(ok)
+inbox[1].cod = 7000; inbox[1].items[1].count = 1
+local ok2, reasons = ns.Mail.Verify(1, order)
+assert(not ok2 and #reasons == 2, #reasons)
+fire("MAIL_INBOX_UPDATE")
+assert(O.State("T1").status == "mismatch")
+inbox[1].cod = 70000
+hooks.TakeInboxItem(1, 1)
+assert(O.State("T1").status == "paid")
+
+-- Seller side again: payment mail arrives
+ns.charKey = "Danetch-Ysondre"
+inbox[1] = { sender = "Lofocet", subject = "Paiement contre remboursement : " .. O.SubjectFor(order), money = 70000 }
+fire("MAIL_INBOX_UPDATE")
+assert(O.State("T1").status == "payment_received" and O.State("T1").amount == 70000)
+SlashCmdList.BROCANTE("test clear")
+assert(#ns.db.testOrders == 0 and O.State("T1") == nil)
+ns.Listings.RemoveAll()
 
 local types = {}
 for _, e in ipairs(BrocanteDB.events) do types[#types+1] = e.type end

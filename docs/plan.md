@@ -117,12 +117,12 @@ requested ──► reserved ──► sent ──► paid
    Stocker `personnage`, `royaume`, `faction`, `itemLink`, `quantité`, `prix`, `last_seen`.
 4. ✅ **Détection de disparition** : si un objet mis en vente n'est plus dans l'inventaire
    (vendu à l'AH, détruit…), le marquer comme retiré.
-5. **Lecture des commandes** depuis `Brocante_Data` : liste « commandes à envoyer » à l'ouverture de la boîte aux lettres.
-6. **Préparation du courrier COD** : un clic remplit destinataire, objet, montant COD et sujet normalisé
+5. ✅ **Lecture des commandes** depuis `Brocante_Data` : liste « commandes à envoyer » à l'ouverture de la boîte aux lettres.
+6. ✅ **Préparation du courrier COD** : un clic remplit destinataire, objet, montant COD et sujet normalisé
    (ex. `[Broc] #<id commande>`). Le joueur valide l'envoi.
-7. **Vérification côté acheteur** : à l'ouverture d'un COD, comparer l'objet joint à la commande attendue
+7. ✅ **Vérification côté acheteur** : à l'ouverture d'un COD, comparer l'objet joint à la commande attendue
    (itemID + bonus IDs + quantité + montant). Alerte bien visible en cas d'écart ou de COD inconnu.
-8. **Journal d'événements** : envois, paiements reçus (courrier de paiement COD), retours, COD acceptés.
+8. ✅ **Journal d'événements** : envois, paiements reçus (courrier de paiement COD), retours, COD acceptés.
    C'est ce journal que l'app envoie au serveur.
 9. Localisation FR / EN.
 

@@ -16,4 +16,6 @@ Items.lua
 Pricing.lua
 Inventory.lua
 Listings.lua
+Orders.lua
+Mail.lua
 UI.lua
