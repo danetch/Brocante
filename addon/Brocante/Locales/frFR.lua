@@ -28,6 +28,7 @@ ns.L_frFR = {
     BANK_BAGS_FULL        = "Vos sacs sont pleins.",
     BANK_NOTHING_TO_TAKE  = "Tout est déjà dans vos sacs.",
     BANK_DONE             = "Les objets commandés sont dans vos sacs : allez à une boîte aux lettres pour les envoyer.",
+    ORDER_TO              = "pour %s",
     MAIL_PANEL_TITLE      = "Brocante - commandes à envoyer",
     BTN_PREPARE           = "Préparer",
     ORDER_IN_COMBAT       = "Impossible en combat.",

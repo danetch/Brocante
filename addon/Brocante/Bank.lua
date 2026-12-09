@@ -203,7 +203,7 @@ function Bank.RefreshPanel()
             status = "|cffff4040" .. L.BANK_IN_BAGS:format(inBags, order.quantity) .. " · " .. L.BANK_SHORT .. "|r"
             anyMissing = true
         end
-        row.detail:SetText(("→ %s · %s"):format(order.buyer, status))
+        row.detail:SetText((L.ORDER_TO .. " · %s"):format(order.buyer, status))
         row.button:SetEnabled(missing > 0 and not busy)
         row:Show()
     end
