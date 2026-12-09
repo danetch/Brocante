@@ -56,15 +56,57 @@ end
 
 local CLASS_QUEST = Enum.ItemClass and Enum.ItemClass.Questitem or 12
 
+-- Binding types that keep an item inside the account / warband: such items can move
+-- between your own characters but never be mailed to another player.
+local IB = Enum.ItemBind or {}
+local ACCOUNT_BINDS = {
+    [IB.ToWoWAccount or 7] = true,                -- bound to account (heirloom style)
+    [IB.ToBnetAccount or 8] = true,               -- warbound
+    [IB.ToBnetAccountUntilEquipped or 9] = true,  -- warbound until equipped
+}
+
+-- Tooltip lines meaning the same thing, for items whose data is not cached yet.
+local ACCOUNT_BIND_LINES = {}
+for _, name in ipairs({ "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND", "ITEM_ACCOUNTBOUND_UNTIL_EQUIP",
+                        "ITEM_BIND_TO_ACCOUNT", "ITEM_BIND_TO_BNETACCOUNT",
+                        "ITEM_BIND_TO_ACCOUNT_UNTIL_EQUIP", "ITEM_BIND_TO_BNETACCOUNT_UNTIL_EQUIP" }) do
+    local text = _G[name]
+    if type(text) == "string" then ACCOUNT_BIND_LINES[text] = true end
+end
+
+-- Binding type of an item (nil while its data is not cached).
+local function BindType(itemID)
+    return itemID and select(14, C_Item.GetItemInfo(itemID))
+end
+
+-- True if the item can never be sent to another player because it is bound to the account.
+-- bag/slot, when given, allow a tooltip check for items whose data is not cached yet.
+function Items.IsAccountBound(itemID, bag, slot)
+    local bindType = BindType(itemID)
+    if bindType ~= nil then
+        return ACCOUNT_BINDS[bindType] == true
+    end
+    if bag and slot and C_TooltipInfo and C_TooltipInfo.GetBagItem then
+        local data = C_TooltipInfo.GetBagItem(bag, slot)
+        if data and data.lines then
+            for _, line in ipairs(data.lines) do
+                if line.leftText and ACCOUNT_BIND_LINES[line.leftText] then return true end
+            end
+        end
+    end
+    return false
+end
+
 -- Can this container slot hold something we may sell by mail?
--- Bound items (soulbound or warbound) cannot be mailed to another player.
-function Items.IsSellable(info)
+-- Soulbound and account/warbound items cannot be mailed to another player.
+function Items.IsSellable(info, bag, slot)
     if not info or not info.hyperlink or info.isBound then
         return false
     end
     if info.itemID then
         local classID = select(6, C_Item.GetItemInfoInstant(info.itemID))
         if classID == CLASS_QUEST then return false end
+        if Items.IsAccountBound(info.itemID, bag, slot) then return false end
     end
     return true
 end

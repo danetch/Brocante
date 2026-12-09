@@ -38,7 +38,11 @@ C_Container = {
 }
 C_Item = {
   GetItemInfoInstant = function(id) return id, "", "", "", 0, id == 999 and 12 or 4 end,
-  GetItemInfo = function(link) if link:find("2589") then return "x",link,1,1,1,"","",20,"","",1500 end return nil end,
+  GetItemInfo = function(x)
+    x = tostring(x)
+    if x:find("2589") then return "x",x,1,1,1,"","",20,"","",1500,1,1,0 end
+    if x:find("5555") then return "w",x,1,1,1,"","",1,"","",100,1,1,8 end  -- warbound
+    return nil end,
   RequestLoadItemDataByID = function() end,
 }
 
@@ -56,11 +60,12 @@ bags[0][1] = { hyperlink = link1, itemID = 2589, stackCount = 3, isBound = false
 bags[0][2] = { hyperlink = link1b, itemID = 2589, stackCount = 2, isBound = false }
 bags[0][3] = { hyperlink = pet, itemID = 82800, stackCount = 1, isBound = false }
 bags[0][4] = { hyperlink = "|Hitem:999|h[Quête]|h", itemID = 999, stackCount = 1, isBound = false }
+bags[1] = { { hyperlink = "|Hitem:5555::::::::::::|h[Lié au bataillon]|h", itemID = 5555, stackCount = 1, isBound = false } }
 
 fire("PLAYER_LOGIN")
 local all = ns.Inventory.AllSellable()
 print("sellable", #all)
-assert(#all == 2, "expected wool (merged) + pet, quest excluded")
+assert(#all == 2, "expected wool (merged) + pet; quest and warbound excluded")
 local wool; for _, i in ipairs(all) do if i.itemID == 2589 then wool = i end end
 assert(wool.count == 5, "two wool stacks should merge into one key")
 assert(ns.Items.KeyFromLink(pet) == "battlepet:39:25:3:1400:300:280::0")

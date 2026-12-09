@@ -42,7 +42,7 @@ local function ReadContainers(containerIDs)
         local numSlots = C_Container.GetContainerNumSlots(bag) or 0
         for slot = 1, numSlots do
             local info = C_Container.GetContainerItemInfo(bag, slot)
-            if ns.Items.IsSellable(info) then
+            if ns.Items.IsSellable(info, bag, slot) then
                 local key = ns.Items.KeyFromLink(info.hyperlink)
                 if key then
                     local entry = items[key]

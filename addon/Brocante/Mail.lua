@@ -23,7 +23,7 @@ local function StacksInBags(key)
     for _, bag in ipairs(ns.Inventory.BAG_IDS) do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and not info.isLocked and ns.Items.IsSellable(info)
+            if info and not info.isLocked and ns.Items.IsSellable(info, bag, slot)
                 and ns.Items.KeyFromLink(info.hyperlink) == key then
                 stacks[#stacks + 1] = { bag = bag, slot = slot, count = info.stackCount or 1 }
             end

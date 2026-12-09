@@ -126,6 +126,13 @@ end
 -- Compares listings with what the character can actually reach after a scan.
 function Listings.Reconcile()
     local now = ns.Now()
+    -- Listings created before account-bound items were filtered out.
+    for key, listing in pairs(ns.char.listings) do
+        if ns.Items.IsAccountBound(listing.itemID) then
+            Listings.Remove(key, true)
+            ns.Print(ns.L.REMOVED_ACCOUNT_BOUND, listing.link)
+        end
+    end
     for key, listing in pairs(ns.char.listings) do
         local available = ns.Inventory.Available(key)
         if available > 0 then

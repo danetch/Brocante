@@ -44,6 +44,7 @@ ns.L_frFR = {
     LISTED                = "En vente : %s x%d pour %s.",
     UNLISTED              = "Annonce retirée : %s.",
     INVALID_PRICE         = "Indiquez un prix en or supérieur à 0.",
+    REMOVED_ACCOUNT_BOUND = "Annonce retirée : %s est lié au bataillon et ne peut pas être envoyé à un autre joueur.",
     MISSING_WARNING       = "%s est en vente mais n'est plus dans vos sacs ni votre banque.",
 
     WINDOW_TITLE          = "Brocante",

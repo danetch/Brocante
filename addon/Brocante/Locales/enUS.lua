@@ -45,6 +45,7 @@ ns.L_enUS = {
     LISTED                = "Listed: %s x%d for %s.",
     UNLISTED              = "Listing removed: %s.",
     INVALID_PRICE         = "Enter a price in gold greater than 0.",
+    REMOVED_ACCOUNT_BOUND = "Listing removed: %s is warbound and cannot be mailed to another player.",
     MISSING_WARNING       = "%s is listed but no longer in your bags or bank.",
 
     WINDOW_TITLE          = "Brocante",
