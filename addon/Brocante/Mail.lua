@@ -18,9 +18,10 @@ local MAX_RECEIVE = ATTACHMENTS_MAX_RECEIVE or 16
 ----------------------------------------------------------------------
 -- Finding the ordered items in the bags (attachments can only come from bags)
 ----------------------------------------------------------------------
-local function StacksInBags(key)
+-- Unlocked stacks of an item in the given containers (bags by default).
+local function StacksInBags(key, containerIDs)
     local stacks = {}
-    for _, bag in ipairs(ns.Inventory.BAG_IDS) do
+    for _, bag in ipairs(containerIDs or ns.Inventory.BAG_IDS) do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and not info.isLocked and ns.Items.IsSellable(info, bag, slot)
@@ -37,6 +38,9 @@ local function CountInBags(key)
     for _, s in ipairs(StacksInBags(key)) do total = total + s.count end
     return total
 end
+
+Mail.StacksIn = StacksInBags
+Mail.CountInBags = CountInBags
 
 ----------------------------------------------------------------------
 -- Preparing the cash-on-delivery mail

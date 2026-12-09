@@ -18,4 +18,5 @@ Inventory.lua
 Listings.lua
 Orders.lua
 Mail.lua
+Bank.lua
 UI.lua

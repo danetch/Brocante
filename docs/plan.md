@@ -120,6 +120,7 @@ requested ──► reserved ──► sent ──► paid
 5. ✅ **Lecture des commandes** depuis `Brocante_Data` : liste « commandes à envoyer » à l'ouverture de la boîte aux lettres.
 6. ✅ **Préparation du courrier COD** : un clic remplit destinataire, objet, montant COD et sujet normalisé
    (ex. `[Broc] #<id commande>`). Le joueur valide l'envoi.
+6b. ✅ **Préparation à la banque** : panneau à côté de la banque listant les commandes à envoyer ; « Sortir » / « Tout sortir » déplace les quantités commandées de la banque et de la banque de bataillon vers les sacs.
 7. ✅ **Vérification côté acheteur** : à l'ouverture d'un COD, comparer l'objet joint à la commande attendue
    (itemID + bonus IDs + quantité + montant). Alerte bien visible en cas d'écart ou de COD inconnu.
 8. ✅ **Journal d'événements** : envois, paiements reçus (courrier de paiement COD), retours, COD acceptés.

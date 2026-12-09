@@ -29,6 +29,9 @@ for i = 1, 5 do
     WARBAND_IDS[i] = BI["AccountBankTab_" .. i] or (11 + i)
 end
 
+Inventory.BANK_IDS = BANK_IDS
+Inventory.WARBAND_IDS = WARBAND_IDS
+
 local bankOpen = false
 
 -- Set by the first full scan after login. Until then, bag events are ignored so that

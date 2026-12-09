@@ -32,10 +32,21 @@ function GetInboxItemLink(i, a) local it = inbox[i].items and inbox[i].items[a];
 function GetInboxItem(i, a) local it = inbox[i].items[a]; return "n", 1, 1, it.count end
 UISpecialFrames = {}
 local bags = { [0] = {} }
+local cursor
+local function copy(t) local c = {} for k, v in pairs(t) do c[k] = v end return c end
 C_Container = {
   GetContainerNumSlots = function(b) return bags[b] and 4 or 0 end,
   GetContainerItemInfo = function(b, s) return bags[b] and bags[b][s] end,
+  PickupContainerItem = function(b, s)
+    if cursor then assert(not bags[b][s], "target slot not empty"); bags[b][s] = cursor; cursor = nil
+    else cursor = bags[b][s]; bags[b][s] = nil end
+  end,
+  SplitContainerItem = function(b, s, n)
+    local it = bags[b][s]; assert(it.stackCount > n)
+    it.stackCount = it.stackCount - n; cursor = copy(it); cursor.stackCount = n
+  end,
 }
+function ClearCursor() assert(cursor == nil, "item left on cursor") end
 C_Item = {
   GetItemInfoInstant = function(id) return id, "", "", "", 0, id == 999 and 12 or 4 end,
   GetItemInfo = function(x)
@@ -47,7 +58,7 @@ C_Item = {
 }
 
 local ns = {}
-for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Pricing.lua","Inventory.lua","Listings.lua","Orders.lua","Mail.lua"}) do
+for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Pricing.lua","Inventory.lua","Listings.lua","Orders.lua","Mail.lua","Bank.lua"}) do
   assert(loadfile((ROOT or "./") .. "addon/Brocante/"..f))("Brocante", ns)
 end
 ns.UI = { Refresh = function() end }
@@ -146,6 +157,23 @@ ns.charKey = "Danetch-Ysondre"
 inbox[1] = { sender = "Lofocet", subject = "Paiement contre remboursement : " .. O.SubjectFor(order), money = 70000 }
 fire("MAIL_INBOX_UPDATE")
 assert(O.State("T1").status == "payment_received" and O.State("T1").amount == 70000)
+-- Bank: order of 6 wool with 2 in bags and 7 in a bank tab -> 4 taken out (split)
+ns.charKey = "Danetch-Ysondre"
+local order2 = { id = "T9", seller = "Danetch-Ysondre", buyer = "Lofocet-Ysondre",
+                 key = wool.key, link = link1, quantity = 6, price = 1 }
+table.insert(ns.db.testOrders, order2)
+bags[6] = { { hyperlink = link1, itemID = 2589, stackCount = 7, isBound = false } }
+ns.Bank.RefreshPanel = function() end  -- no UI in tests
+fire("BANKFRAME_OPENED")
+ns.Bank.WithdrawAll({ order2 })
+local inBags = 0
+for _, b in ipairs({0,1,2,3,4}) do for _, it in pairs(bags[b] or {}) do
+  if it.itemID == 2589 then inBags = inBags + it.stackCount end end end
+assert(inBags == 6, "bags: " .. inBags)
+assert(bags[6][1].stackCount == 3, "bank left: " .. bags[6][1].stackCount)
+fire("BANKFRAME_CLOSED")
+bags[6] = nil
+
 SlashCmdList.BROCANTE("test clear")
 assert(#ns.db.testOrders == 0 and O.State("T1") == nil)
 ns.Listings.RemoveAll()
