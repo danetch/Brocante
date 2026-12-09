@@ -40,7 +40,8 @@ BrocanteDB = {
           key, link, itemID, icon,
           quantity = 5,          -- vendus ensemble dans un seul courrier
           price = 120000,        -- cuivre, pour le lot entier
-          status = "active",     -- "active" | "missing"
+          status = "active",     -- "active" | "missing" | "shipped" | "returned"
+          orderId, buyer, shippedAt, payBy,  -- tant que l'annonce est "shipped"
           createdAt, updatedAt, lastSeen,   -- horodatages serveur (GetServerTime)
         },
       },
@@ -65,6 +66,13 @@ BrocanteDB = {
 | `listing_updated` | idem | Prix, quantité ou statut modifié (y compris quantité réduite automatiquement) |
 | `listing_missing` | idem | L'objet n'est plus trouvé dans sacs, banque ni banque de bataillon |
 | `listing_removed` | `key, link` | Annonce retirée par le joueur |
+| `listing_shipped` | annonce + `orderId, buyer, payBy` | Lot expédié : indisponible jusqu'au paiement ou au retour (au plus 2 jours) |
+| `listing_sold` | `key, link, orderId, buyer, quantity, amount` | Paiement reçu : l'annonce disparaît |
+| `listing_returned` | annonce | Courrier revenu impayé ; l'annonce redevient `active` quand l'objet est repris de la boîte aux lettres |
+
+Une annonce `shipped` ne peut être ni modifiée ni retirée, et n'est pas comparée au contenu
+des sacs (l'objet est dans le courrier). Passé `payBy`, elle reste `shipped` jusqu'à la
+détection du retour, affichée comme « retour attendu ».
 
 Le journal est plafonné à 500 entrées. L'app retient le dernier `id` envoyé au serveur et
 n'envoie que les suivants. Les événements liés aux commandes sont décrits plus bas.

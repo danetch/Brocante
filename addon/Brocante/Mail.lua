@@ -124,6 +124,7 @@ ns.RegisterEvent("MAIL_SEND_SUCCESS", function()
     lastSubject = nil
     if order and ns.Orders.IsSeller(order) and not ns.Orders.State(order.id) then
         ns.Orders.SetState(order, "sent")
+        ns.Listings.MarkShipped(order)
         ns.Print(ns.L.ORDER_SENT, order.id, order.buyer)
         Mail.RefreshPanel()
     end
@@ -264,11 +265,13 @@ local function ScanInbox()
             elseif ns.Orders.IsSeller(order) and wasReturned and hasItem then
                 if status ~= "returned" then
                     ns.Orders.SetState(order, "returned")
+                    ns.Listings.MarkReturned(order)
                     ns.Print(L.ORDER_RETURNED, order.id, order.link)
                 end
             elseif ns.Orders.IsSeller(order) and (money or 0) > 0 then
                 if status ~= "payment_received" then
                     ns.Orders.SetState(order, "payment_received", { amount = money })
+                    ns.Listings.MarkSold(order, money)
                     ns.Print(L.PAYMENT_RECEIVED, order.id, GetMoneyString(money, true), order.buyer)
                 end
             end

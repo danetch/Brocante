@@ -6,7 +6,11 @@ local _, ns = ...
 --   key, link, itemID, icon,
 --   quantity,      -- number of items sold together in one cash-on-delivery mail
 --   price,         -- price in copper for the whole lot
---   status,        -- "active" | "missing" (no longer found in bags, bank or warband bank)
+--   status,        -- "active"
+--                  -- "missing"  : no longer found in bags, bank or warband bank
+--                  -- "shipped"  : sent by cash-on-delivery mail, not available until paid or returned
+--                  -- "returned" : came back unpaid, waiting in the mailbox
+--   orderId, buyer, shippedAt, payBy,   -- while shipped (payBy = shippedAt + cash-on-delivery delay)
 --   createdAt, updatedAt, lastSeen,
 -- }
 -- Every change is written to the event journal so that the companion app can mirror it on the server.
@@ -15,6 +19,7 @@ local Listings = {}
 ns.Listings = Listings
 
 local COPPER_PER_GOLD = 10000
+Listings.COD_DELAY = 2 * 24 * 3600 -- unpaid cash-on-delivery mails go back to the sender after 2 days
 
 function Listings.Get(key)
     return ns.char.listings[key]
@@ -34,6 +39,7 @@ local function Snapshot(listing)
     return {
         key = listing.key, link = listing.link, itemID = listing.itemID,
         quantity = listing.quantity, price = listing.price, status = listing.status,
+        orderId = listing.orderId, buyer = listing.buyer, payBy = listing.payBy,
     }
 end
 
@@ -45,6 +51,9 @@ function Listings.Set(item, quantity, priceGold, silent)
     quantity = tonumber(quantity) or item.count
     if not priceGold or priceGold <= 0 then
         return false, L.INVALID_PRICE
+    end
+    if Listings.IsLocked(ns.char.listings[item.key]) then
+        return false, L.LISTING_LOCKED
     end
     local available = ns.Inventory.Available(item.key)
     quantity = math.max(1, math.min(math.floor(quantity), available))
@@ -109,21 +118,70 @@ function Listings.Remove(key, silent)
     if not silent then ns.Print(ns.L.UNLISTED, listing.link) end
 end
 
+-- A shipped listing is tied to an order in progress: it cannot be edited or removed.
+function Listings.IsLocked(listing)
+    return listing ~= nil and listing.status == "shipped"
+end
+
+-- Number of listings the player can remove (shipped ones are kept until paid or returned).
 function Listings.Count()
     local n = 0
-    for _ in pairs(ns.char.listings) do n = n + 1 end
+    for _, listing in pairs(ns.char.listings) do
+        if not Listings.IsLocked(listing) then n = n + 1 end
+    end
     return n
 end
 
--- Removes every listing of the current character. Returns how many were removed.
+-- Removes every listing of the current character, except shipped ones. Returns how many were removed.
 function Listings.RemoveAll()
     local keys = {}
-    for key in pairs(ns.char.listings) do keys[#keys + 1] = key end
+    for key, listing in pairs(ns.char.listings) do
+        if not Listings.IsLocked(listing) then keys[#keys + 1] = key end
+    end
     for _, key in ipairs(keys) do Listings.Remove(key, true) end
     return #keys
 end
 
 -- Compares listings with what the character can actually reach after a scan.
+----------------------------------------------------------------------
+-- Order lifecycle, seen from the seller's listing
+----------------------------------------------------------------------
+local function Transition(listing, status, eventType)
+    listing.status = status
+    listing.updatedAt = ns.Now()
+    ns.LogEvent(eventType, Snapshot(listing))
+end
+
+-- The cash-on-delivery mail has left: the lot is in transit for up to 2 days.
+function Listings.MarkShipped(order)
+    local listing = ns.char.listings[order.key]
+    if not listing then return end
+    local now = ns.Now()
+    listing.orderId = order.id
+    listing.buyer = order.buyer
+    listing.shippedAt = now
+    listing.payBy = now + Listings.COD_DELAY
+    Transition(listing, "shipped", "listing_shipped")
+end
+
+-- Paid: the lot is sold, the listing is gone.
+function Listings.MarkSold(order, amount)
+    local listing = ns.char.listings[order.key]
+    if not listing or listing.orderId ~= order.id then return end
+    ns.char.listings[order.key] = nil
+    ns.LogEvent("listing_sold", { key = listing.key, link = listing.link, orderId = order.id,
+        buyer = order.buyer, quantity = listing.quantity, amount = amount })
+    ns.Print(ns.L.SOLD, listing.link, listing.quantity, order.buyer, GetMoneyString(amount or listing.price, true))
+end
+
+-- Came back unpaid: available again once taken out of the mailbox.
+function Listings.MarkReturned(order)
+    local listing = ns.char.listings[order.key]
+    if not listing or listing.orderId ~= order.id then return end
+    listing.orderId, listing.buyer, listing.shippedAt, listing.payBy = nil, nil, nil, nil
+    Transition(listing, "returned", "listing_returned")
+end
+
 function Listings.Reconcile()
     local now = ns.Now()
     -- Listings created before account-bound items were filtered out.
@@ -135,7 +193,9 @@ function Listings.Reconcile()
     end
     for key, listing in pairs(ns.char.listings) do
         local available = ns.Inventory.Available(key)
-        if available > 0 then
+        if listing.status == "shipped" then
+            -- In the mail: nothing to compare with the bags.
+        elseif available > 0 then
             listing.lastSeen = now
             local changed = false
             if listing.status ~= "active" then
@@ -151,12 +211,30 @@ function Listings.Reconcile()
                 ns.LogEvent("listing_updated", Snapshot(listing))
             end
         elseif listing.status == "active" then
+            -- ("returned" listings wait in the mailbox: they are not missing)
             listing.status = "missing"
             listing.updatedAt = now
             ns.LogEvent("listing_missing", Snapshot(listing))
             ns.Print(ns.L.MISSING_WARNING, listing.link)
         end
     end
+end
+
+-- Short colored description of a listing's status, or nil for a plain active listing.
+function Listings.StatusText(listing)
+    local L = ns.L
+    if listing.status == "missing" then
+        return "|cffff4040" .. L.STATUS_MISSING .. "|r"
+    elseif listing.status == "returned" then
+        return "|cffff9900" .. L.STATUS_RETURNED .. "|r"
+    elseif listing.status == "shipped" then
+        if listing.payBy and ns.Now() > listing.payBy then
+            return "|cffff9900" .. L.STATUS_RETURN_EXPECTED:format(listing.buyer or "?") .. "|r"
+        end
+        return "|cff66bbff" .. L.STATUS_SHIPPED:format(listing.buyer or "?",
+            date("%d/%m %H:%M", listing.payBy or ns.Now())) .. "|r"
+    end
+    return nil
 end
 
 function Listings.PrintActive()
@@ -168,7 +246,8 @@ function Listings.PrintActive()
     end
     ns.Print(L.LISTINGS_HEADER, ns.charKey)
     for _, listing in ipairs(list) do
-        local suffix = listing.status == "missing" and (" |cffff4040(" .. L.STATUS_MISSING .. ")|r") or ""
+        local status = Listings.StatusText(listing)
+        local suffix = status and (" (" .. status .. ")") or ""
         print(("  %s x%d - %s%s"):format(listing.link, listing.quantity,
             GetMoneyString(listing.price, true), suffix))
     end

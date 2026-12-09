@@ -3,6 +3,7 @@
 Enum = { BagIndex = { Backpack=0, Bag_1=1, Bag_2=2, Bag_3=3, Bag_4=4, ReagentBag=5 }, ItemClass = { Questitem = 12 } }
 local t = 1000
 function GetServerTime() return t end
+date = os.date
 function GetLocale() return "frFR" end
 function UnitName() return "Danetch" end
 function GetNormalizedRealmName() return "Ysondre" end
@@ -137,6 +138,12 @@ assert(O.FromSubject("Paiement contre remboursement : " .. O.SubjectFor(order)) 
 hooks.SendMail("Lofocet-ysondre", O.SubjectFor(order))
 fire("MAIL_SEND_SUCCESS")
 assert(O.State("T1").status == "sent" and #O.ToSend() == 0)
+local l = ns.char.listings[wool.key]
+assert(l.status == "shipped" and l.orderId == "T1" and l.payBy == l.shippedAt + 2 * 24 * 3600)
+assert(not ns.Listings.Set(wool, 2, 9))            -- shipped: locked
+assert(ns.Listings.Count() == 0)                   -- not removable either
+bags[0][2] = nil; ns.Inventory.ScanNow()           -- items left the bags with the mail
+assert(l.status == "shipped", "shipped listing must not become missing")
 
 -- Buyer side (switch character): matching mail, then a wrong one
 ns.charKey = "Lofocet-Ysondre"
@@ -157,6 +164,24 @@ ns.charKey = "Danetch-Ysondre"
 inbox[1] = { sender = "Lofocet", subject = "Paiement contre remboursement : " .. O.SubjectFor(order), money = 70000 }
 fire("MAIL_INBOX_UPDATE")
 assert(O.State("T1").status == "payment_received" and O.State("T1").amount == 70000)
+assert(ns.char.listings[wool.key] == nil, "sold listing must be gone")
+
+-- A second shipment that comes back unpaid
+bags[0][2] = { hyperlink = link1b, itemID = 2589, stackCount = 2, isBound = false }; ns.Inventory.ScanNow()
+assert(ns.Listings.Set(wool, 2, 7))
+SlashCmdList.BROCANTE("test Lofocet-Ysondre")
+local order3 = ns.db.testOrders[#ns.db.testOrders]
+hooks.SendMail("Lofocet-Ysondre", O.SubjectFor(order3)); fire("MAIL_SEND_SUCCESS")
+assert(ns.char.listings[wool.key].status == "shipped")
+bags[0][2] = nil; ns.Inventory.ScanNow()
+inbox[1] = { sender = "Lofocet", subject = O.SubjectFor(order3), returned = true,
+             items = { { link = link1b, count = 2 } } }
+fire("MAIL_INBOX_UPDATE")
+assert(ns.char.listings[wool.key].status == "returned")
+ns.Inventory.ScanNow()
+assert(ns.char.listings[wool.key].status == "returned", "returned listing waits in the mailbox")
+bags[0][2] = { hyperlink = link1b, itemID = 2589, stackCount = 2, isBound = false }; ns.Inventory.ScanNow()
+assert(ns.char.listings[wool.key].status == "active")
 -- Bank: order of 6 wool with 2 in bags and 7 in a bank tab -> 4 taken out (split)
 ns.charKey = "Danetch-Ysondre"
 local order2 = { id = "T9", seller = "Danetch-Ysondre", buyer = "Lofocet-Ysondre",

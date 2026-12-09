@@ -132,15 +132,11 @@ local function UpdateRow(row, item)
     row.icon:SetTexture(item.icon or 134400) -- question mark icon
     row.name:SetText(item.link)
 
-    local detail
-    if listing and listing.status == "missing" then
-        detail = "|cffff4040" .. L.STATUS_MISSING .. "|r"
-    else
-        detail = table.concat(ns.Inventory.Locations(item.key), ", ")
-    end
+    local detail = listing and ns.Listings.StatusText(listing)
+        or table.concat(ns.Inventory.Locations(item.key), ", ")
     if listing and listing.status == "active" then
         detail = "|cff40ff40" .. GetMoneyString(listing.price, true) .. "|r  " .. detail
-    else
+    elseif not listing then
         local reference = ns.Pricing.Describe(item)
         if reference ~= "" then detail = detail .. "  |cffbbbbbb" .. reference .. "|r" end
     end
@@ -163,11 +159,13 @@ local function UpdateRow(row, item)
         end
     end
 
-    local canList = item.count > 0
+    local locked = ns.Listings.IsLocked(listing)
+    local canList = item.count > 0 and not locked
     row.listButton:SetText(listing and L.BTN_UPDATE or L.BTN_LIST)
     row.listButton:SetEnabled(canList)
     row.qtyBox:SetEnabled(canList)
-    row.unlistButton:SetShown(listing ~= nil)
+    row.priceBox:SetEnabled(not locked)
+    row.unlistButton:SetShown(listing ~= nil and not locked)
     row:Show()
 end
 
