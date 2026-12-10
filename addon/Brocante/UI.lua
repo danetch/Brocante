@@ -343,6 +343,9 @@ local function CreateWindow()
 
     footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     footerText:SetPoint("BOTTOMLEFT", 16, 14)
+
+    -- A new frame is shown by default: start hidden so that the first toggle opens it.
+    frame:Hide()
 end
 
 function UI.Toggle()
