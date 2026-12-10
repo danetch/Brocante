@@ -246,7 +246,7 @@ local function ConfirmUnlistAll()
     StaticPopup_Show("BROCANTE_UNLIST_ALL", ns.L.CONFIRM_UNLIST_ALL:format(count))
 end
 
-local function ConfirmListGroup(group)
+function UI.ConfirmListGroup(group)
     local L = ns.L
     local candidates = ns.Listings.Candidates(ns.Inventory.Read(group.ids))
     if #candidates == 0 then
@@ -255,24 +255,6 @@ local function ConfirmListGroup(group)
     end
     local text = L.CONFIRM_LIST_GROUP:format(#candidates, group.name)
     StaticPopup_Show("BROCANTE_LIST_GROUP", text, nil, { candidates = candidates, name = group.name })
-end
-
-function UI.ShowGroupMenu(owner)
-    local L = ns.L
-    MenuUtil.CreateContextMenu(owner, function(_, root)
-        if not ns.Inventory.IsBankOpen() then
-            root:CreateTitle(L.MENU_OPEN_BANK)
-            return
-        end
-        local section
-        for _, group in ipairs(ns.Inventory.Groups()) do
-            if group.section ~= section then
-                root:CreateTitle(group.section)
-            end
-            section = group.section
-            root:CreateButton(group.name, function() ConfirmListGroup(group) end)
-        end
-    end)
 end
 
 ----------------------------------------------------------------------

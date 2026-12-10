@@ -254,19 +254,44 @@ function Bank.RefreshPanel()
     panel:Show()
 end
 
--- "List a bank tab..." button under the bank window.
+-- "List this tab" button, left of the bank's "Deposit all" button.
+-- It lists the tab the player is looking at (bank tab IDs are container IDs).
 local listButton
+
+local function SelectedTab()
+    local bankPanel = BankPanel
+    if not bankPanel or not bankPanel.GetSelectedTabID then return nil end
+    local tabID = bankPanel:GetSelectedTabID()
+    local data = tabID and bankPanel.GetTabData and bankPanel:GetTabData(tabID)
+    if not data then return nil end -- no tab selected, or the "buy a tab" tab
+    return { ids = { tabID }, name = data.name ~= "" and data.name or ns.L.LOCATION_BANK }
+end
+
+local function UpdateListButton()
+    if listButton then listButton:SetEnabled(SelectedTab() ~= nil) end
+end
+
 local function EnsureListButton()
-    if listButton or not BankFrame then return end
-    listButton = CreateFrame("Button", nil, BankFrame, "UIPanelButtonTemplate")
-    listButton:SetText(ns.L.BTN_LIST_GROUP_BANK)
+    if listButton or not BankPanel then return end
+    listButton = CreateFrame("Button", nil, BankPanel, "UIPanelButtonTemplate")
+    listButton:SetText(ns.L.BTN_LIST_THIS_TAB)
     listButton:SetSize(listButton:GetFontString():GetStringWidth() + 32, 24)
-    listButton:SetPoint("TOP", BankFrame, "BOTTOM", 0, -2)
-    listButton:SetScript("OnClick", function(self) ns.UI.ShowGroupMenu(self) end)
+    local deposit = BankPanel.AutoDepositFrame and BankPanel.AutoDepositFrame.DepositButton
+    if deposit then
+        listButton:SetPoint("RIGHT", deposit, "LEFT", -8, 0)
+    else
+        listButton:SetPoint("BOTTOMLEFT", BankPanel, "BOTTOMLEFT", 16, 12)
+    end
+    listButton:SetScript("OnClick", function()
+        local tab = SelectedTab()
+        if tab then ns.UI.ConfirmListGroup(tab) end
+    end)
+    if BankPanel.SelectTab then hooksecurefunc(BankPanel, "SelectTab", UpdateListButton) end
 end
 
 ns.RegisterEvent("BANKFRAME_OPENED", function()
     EnsureListButton()
+    UpdateListButton()
     C_Timer.After(0.5, Bank.RefreshPanel)
 end)
 
