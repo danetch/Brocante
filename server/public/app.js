@@ -1,0 +1,474 @@
+// Brocante web site: catalog, orders and listings, on top of the server's JSON API.
+"use strict";
+
+const TEXTS = {
+  fr: {
+    navCatalog: "Catalogue", navOrders: "Mes commandes", navListings: "Mes annonces",
+    login: "Se connecter avec Battle.net", logout: "Déconnexion",
+    introTitle: "Les objets qui dorment dans vos sacs, enfin vendus.",
+    introLead: "Brocante met en relation les joueurs d'un même groupe de royaumes pour vendre et acheter par courrier contre remboursement les objets qui ne partent pas à l'hôtel des ventes.",
+    step1Title: "Le vendeur met en vente dans le jeu", step1: "avec l'addon Brocante ; l'app compagnon publie ses annonces ici.",
+    step2Title: "L'acheteur commande ici", step2: "avec un de ses personnages du même groupe de royaumes et de la même faction.",
+    step3Title: "Échange par courrier", step3: "le vendeur envoie l'objet contre remboursement, l'addon de l'acheteur vérifie avant de payer.",
+    buyAs: "Acheter avec", market: "Marché", alliance: "Alliance", horde: "Horde",
+    search: "Rechercher un objet…",
+    colItem: "Objet", colQty: "Qté", colPrice: "Prix", colSeller: "Vendeur", colSeen: "Vu", colRole: "Rôle",
+    colOther: "Avec", colStatus: "Statut", colCharacter: "Personnage",
+    order: "Commander", more: "Afficher plus", cancel: "Annuler", cancelOrder: "Annuler",
+    emptyCatalog: "Aucune annonce pour l'instant sur ce marché.",
+    emptyOrders: "Aucune commande pour l'instant.",
+    emptyListings: "Aucune annonce publiée. Mettez des objets en vente dans le jeu avec /broc : l'app compagnon les publiera.",
+    listingsNote: "Vos annonces telles que le serveur les a reçues de l'app compagnon.",
+    noCharacters: "Aucun de vos personnages n'est rattaché à un groupe de royaumes connu. Reconnectez-vous pour actualiser la liste.",
+    publicNote: "Connectez-vous pour commander avec un de vos personnages.",
+    sales: "{n} vente(s)", unsent: "{n} non envoyée(s)", newSeller: "nouveau vendeur",
+    confirmTitle: "Confirmer la commande",
+    confirmText: "{seller} aura 3 jours pour vous envoyer ce lot par courrier contre remboursement de {price}, à {buyer}. Votre addon vérifiera que le courrier correspond avant que vous payiez. Vous aurez ensuite 2 jours pour le récupérer.",
+    confirmOrder: "Commander",
+    ordered: "Commande passée. Le vendeur la verra à sa prochaine synchronisation.",
+    cancelled: "Commande annulée.",
+    confirmCancel: "Annuler cette commande ?",
+    buyer: "Achat", seller: "Vente",
+    st_reserved: "Réservée", st_sent: "Expédiée", st_paid: "Payée", st_completed: "Terminée", st_returned: "Revenue impayée",
+    st_cancelled: "Annulée", st_expired: "Non envoyée", st_active: "En vente", st_shipped: "Expédiée", st_missing: "Introuvable en jeu",
+    st_stale: "Masquée (pas de synchro)",
+    hintShipBy: "à envoyer avant le {date}", hintPayBy: "à récupérer avant le {date}", hintMismatch: "non conforme : {r}",
+    err_listing_unavailable: "Cette annonce n'est plus disponible.",
+    err_not_same_market: "Ce personnage ne peut pas recevoir de courrier de ce vendeur (autre royaume ou autre faction).",
+    err_own_listing: "C'est votre propre annonce.",
+    err_too_many_open_orders: "Vous avez déjà trop de commandes en cours.",
+    err_not_logged_in: "Votre session a expiré : reconnectez-vous.",
+    err_order_not_cancellable: "Cette commande ne peut plus être annulée.",
+    err_generic: "Une erreur est survenue ({code}).",
+    footer: "Brocante n'est pas affilié à Blizzard Entertainment. Aucun argent réel : uniquement de l'or du jeu.",
+    gold: "po", silver: "pa", copper: "pc",
+  },
+  en: {
+    navCatalog: "Catalog", navOrders: "My orders", navListings: "My listings",
+    login: "Log in with Battle.net", logout: "Log out",
+    introTitle: "The items sleeping in your bags, finally sold.",
+    introLead: "Brocante connects players of the same realm group to buy and sell by cash-on-delivery mail the items that never sell at the auction house.",
+    step1Title: "The seller lists items in the game", step1: "with the Brocante addon; the companion app publishes the listings here.",
+    step2Title: "The buyer orders here", step2: "with one of their characters on the same realm group and faction.",
+    step3Title: "Exchange by mail", step3: "the seller sends the item cash on delivery, the buyer's addon checks it before paying.",
+    buyAs: "Buy with", market: "Market", alliance: "Alliance", horde: "Horde",
+    search: "Search an item…",
+    colItem: "Item", colQty: "Qty", colPrice: "Price", colSeller: "Seller", colSeen: "Seen", colRole: "Role",
+    colOther: "With", colStatus: "Status", colCharacter: "Character",
+    order: "Order", more: "Show more", cancel: "Cancel", cancelOrder: "Cancel",
+    emptyCatalog: "No listing on this market yet.",
+    emptyOrders: "No order yet.",
+    emptyListings: "No published listing. List items in the game with /broc: the companion app will publish them.",
+    listingsNote: "Your listings as the server received them from the companion app.",
+    noCharacters: "None of your characters belongs to a known realm group. Log in again to refresh the list.",
+    publicNote: "Log in to order with one of your characters.",
+    sales: "{n} sale(s)", unsent: "{n} never sent", newSeller: "new seller",
+    confirmTitle: "Confirm the order",
+    confirmText: "{seller} will have 3 days to mail this lot cash on delivery for {price} to {buyer}. Your addon will check the mail matches before you pay. You will then have 2 days to collect it.",
+    confirmOrder: "Order",
+    ordered: "Order placed. The seller will see it at their next synchronization.",
+    cancelled: "Order cancelled.",
+    confirmCancel: "Cancel this order?",
+    buyer: "Purchase", seller: "Sale",
+    st_reserved: "Reserved", st_sent: "Shipped", st_paid: "Paid", st_completed: "Completed", st_returned: "Returned unpaid",
+    st_cancelled: "Cancelled", st_expired: "Never sent", st_active: "On sale", st_shipped: "Shipped", st_missing: "Missing in game",
+    st_stale: "Hidden (no sync)",
+    hintShipBy: "to send before {date}", hintPayBy: "to collect before {date}", hintMismatch: "mismatch: {r}",
+    err_listing_unavailable: "This listing is no longer available.",
+    err_not_same_market: "This character cannot receive mail from this seller (other realm or faction).",
+    err_own_listing: "This is your own listing.",
+    err_too_many_open_orders: "You already have too many open orders.",
+    err_not_logged_in: "Your session has expired: please log in again.",
+    err_order_not_cancellable: "This order can no longer be cancelled.",
+    err_generic: "Something went wrong ({code}).",
+    footer: "Brocante is not affiliated with Blizzard Entertainment. No real money: in-game gold only.",
+    gold: "g", silver: "s", copper: "c",
+  },
+};
+const LANG = navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
+const t = (key, vars = {}) => (TEXTS[LANG][key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+
+document.documentElement.lang = LANG;
+document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+document.querySelectorAll("[data-t-placeholder]").forEach((el) => { el.placeholder = t(el.dataset.tPlaceholder); });
+
+const $ = (sel) => document.querySelector(sel);
+const PAGE = 50;
+
+const state = {
+  me: null,             // { battletag, characters }
+  markets: [],
+  buyerId: null,        // logged in: character used to shop
+  market: null,         // public: connected-realm id
+  faction: "HORDE",
+  search: "",
+  offset: 0,
+  view: "catalog",
+};
+
+// --------------------------------------------------------------------------
+// API
+// --------------------------------------------------------------------------
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...(options.headers ?? {}) },
+    credentials: "same-origin",
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? `http_${res.status}`);
+  return body;
+}
+
+function errorText(code) {
+  return TEXTS[LANG][`err_${code}`] ?? t("err_generic", { code });
+}
+
+function toast(text) {
+  const el = $("#toast");
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { el.hidden = true; }, 4000);
+}
+
+// --------------------------------------------------------------------------
+// Formatting
+// --------------------------------------------------------------------------
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") node.className = v;
+    else if (k === "dataset") Object.assign(node.dataset, v);
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null) node.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined) node.append(c);
+  return node;
+}
+
+function money(copper) {
+  const g = Math.floor(copper / 10000), s = Math.floor(copper / 100) % 100, c = copper % 100;
+  const parts = [];
+  if (g) parts.push(el("span", { class: "g" }, `${g.toLocaleString(LANG)} ${t("gold")}`));
+  if (s) parts.push(el("span", { class: "s" }, ` ${s} ${t("silver")}`));
+  if (c || !parts.length) parts.push(el("span", { class: "c" }, ` ${c} ${t("copper")}`));
+  return el("span", { class: "money" }, parts);
+}
+
+function moneyText(copper) {
+  return money(copper).textContent.trim();
+}
+
+const QUALITY_COLORS = ["9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff", "00ccff"];
+
+function itemColor(link) {
+  const hex = /\|c(?:ff)?([0-9a-f]{6})/i.exec(link);
+  if (hex) return `#${hex[1]}`;
+  const quality = /\|cnIQ(\d)/.exec(link);
+  return quality ? `#${QUALITY_COLORS[Number(quality[1])] ?? "ffffff"}` : "var(--text)";
+}
+
+// Wowhead page (with tooltip) for an item key: item:<id>:...:<numBonus>:<bonus...>
+function wowheadUrl(itemKey, itemId) {
+  const base = `https://www.wowhead.com/${LANG === "fr" ? "fr/" : ""}`;
+  const fields = itemKey.split(":");
+  if (fields[0] === "battlepet") return `${base}battle-pet/${fields[1]}`;
+  const id = itemId ?? fields[1];
+  const count = Number(fields[13]) || 0;
+  const bonus = fields.slice(14, 14 + count).filter(Boolean);
+  return `${base}item=${id}${bonus.length ? `?bonus=${bonus.join(":")}` : ""}`;
+}
+
+function itemCell(entry) {
+  return el("td", {},
+    el("a", {
+      class: "item-name", href: wowheadUrl(entry.itemKey, entry.itemId), target: "_blank", rel: "noopener",
+      style: `color:${itemColor(entry.link)}`,
+    }, entry.name));
+}
+
+function relative(ts) {
+  const diff = ts - Date.now() / 1000;
+  const fmt = new Intl.RelativeTimeFormat(LANG, { numeric: "auto" });
+  const abs = Math.abs(diff);
+  if (abs < 3600) return fmt.format(Math.round(diff / 60), "minute");
+  if (abs < 86400) return fmt.format(Math.round(diff / 3600), "hour");
+  return fmt.format(Math.round(diff / 86400), "day");
+}
+
+function dateTime(ts) {
+  return new Date(ts * 1000).toLocaleString(LANG, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function refreshTooltips() {
+  if (window.$WowheadPower) window.$WowheadPower.refreshLinks();
+}
+
+// --------------------------------------------------------------------------
+// Catalog
+// --------------------------------------------------------------------------
+function shoppingCharacters() {
+  return (state.me?.characters ?? []).filter((c) => c.connectedRealmId && (c.faction === "ALLIANCE" || c.faction === "HORDE"));
+}
+
+function setupCatalogControls() {
+  const logged = !!state.me;
+  $("#buyer-wrap").hidden = !logged;
+  $("#market-wrap").hidden = logged;
+  $("#faction-wrap").hidden = logged;
+
+  if (logged) {
+    const select = $("#buyer");
+    select.replaceChildren();
+    const byRealm = new Map();
+    for (const c of shoppingCharacters()) {
+      if (!byRealm.has(c.realm)) byRealm.set(c.realm, []);
+      byRealm.get(c.realm).push(c);
+    }
+    for (const [realm, chars] of byRealm) {
+      const group = el("optgroup", { label: realm });
+      for (const c of chars) {
+        group.append(el("option", { value: c.id }, `${c.name} (${t(c.faction.toLowerCase())}${c.level ? `, ${c.level}` : ""})`));
+      }
+      select.append(group);
+    }
+    // Last character used, otherwise the one whose market has the most listings.
+    const saved = Number(localStorageGet("buyer"));
+    const listingsFor = (c) => {
+      const m = state.markets.find((x) => x.connectedRealmId === c.connectedRealmId);
+      return m ? (c.faction === "ALLIANCE" ? m.alliance : m.horde) : 0;
+    };
+    const best = [...shoppingCharacters()].sort((a, b) => listingsFor(b) - listingsFor(a))[0];
+    state.buyerId = shoppingCharacters().some((c) => c.id === saved) ? saved : best?.id ?? null;
+    if (state.buyerId) select.value = state.buyerId;
+  } else {
+    const select = $("#market");
+    select.replaceChildren(...state.markets.map((m) =>
+      el("option", { value: m.connectedRealmId }, m.realms.join(", ") + ` (${m.alliance + m.horde})`)));
+    // Start on the busiest market and faction.
+    const busiest = [...state.markets].sort((a, b) => (b.alliance + b.horde) - (a.alliance + a.horde))[0];
+    state.market = busiest?.connectedRealmId ?? null;
+    if (busiest) {
+      select.value = busiest.connectedRealmId;
+      state.faction = busiest.alliance > busiest.horde ? "ALLIANCE" : "HORDE";
+    }
+    updateFactionButtons();
+  }
+}
+
+function updateFactionButtons() {
+  document.querySelectorAll("#faction-wrap button").forEach((b) => b.classList.toggle("active", b.dataset.faction === state.faction));
+}
+
+function localStorageGet(key) {
+  try { return localStorage.getItem(`brocante.${key}`); } catch { return null; }
+}
+function localStorageSet(key, value) {
+  try { localStorage.setItem(`brocante.${key}`, value); } catch { /* private mode */ }
+}
+
+function catalogQuery() {
+  const params = new URLSearchParams({ limit: PAGE, offset: state.offset });
+  if (state.search) params.set("q", state.search);
+  if (state.me) {
+    if (!state.buyerId) return null;
+    params.set("buyer", state.buyerId);
+  } else {
+    if (!state.market) return null;
+    params.set("realm", state.market);
+    params.set("faction", state.faction);
+  }
+  return `/api/catalog?${params}`;
+}
+
+async function loadCatalog(append = false) {
+  if (!append) state.offset = 0;
+  const tbody = $("#catalog-table tbody");
+  const query = catalogQuery();
+  $("#catalog-note").textContent = state.me
+    ? (shoppingCharacters().length ? "" : t("noCharacters"))
+    : t("publicNote");
+  if (!query) {
+    tbody.replaceChildren();
+    $("#catalog-empty").hidden = false;
+    $("#more").hidden = true;
+    return;
+  }
+  try {
+    const { entries } = await api(query);
+    if (!append) tbody.replaceChildren();
+    for (const e of entries) tbody.append(catalogRow(e));
+    $("#catalog-empty").hidden = tbody.children.length > 0;
+    $("#more").hidden = entries.length < PAGE;
+    refreshTooltips();
+  } catch (err) {
+    toast(errorText(err.message));
+  }
+}
+
+function reputation(e) {
+  if (!e.sellerCompleted && !e.sellerExpired) return el("span", { class: "sub" }, t("newSeller"));
+  const parts = [el("span", { class: "rep-good" }, t("sales", { n: e.sellerCompleted }))];
+  if (e.sellerExpired) parts.push(" · ", el("span", { class: "rep-bad" }, t("unsent", { n: e.sellerExpired })));
+  return el("span", { class: "sub" }, parts);
+}
+
+function catalogRow(e) {
+  return el("tr", {},
+    itemCell(e),
+    el("td", { class: "num" }, String(e.quantity)),
+    el("td", { class: "num" }, money(e.price)),
+    el("td", {}, el("div", {}, `${e.seller}-${e.sellerRealm}`), reputation(e)),
+    el("td", { class: "sub" }, relative(e.lastSeen)),
+    el("td", {}, state.me ? el("button", { class: "primary", onclick: () => confirmOrder(e) }, t("order")) : null),
+  );
+}
+
+let pendingOrder = null;
+
+function confirmOrder(entry) {
+  const buyer = shoppingCharacters().find((c) => c.id === state.buyerId);
+  pendingOrder = entry;
+  $("#confirm-item").replaceChildren(
+    el("span", { style: `color:${itemColor(entry.link)};font-weight:600` }, entry.name), ` × ${entry.quantity}`);
+  $("#confirm-text").textContent = t("confirmText", {
+    seller: `${entry.seller}-${entry.sellerRealm}`, price: moneyText(entry.price), buyer: buyer ? buyer.name : "",
+  });
+  $("#confirm-error").textContent = "";
+  $("#confirm").showModal();
+}
+
+$("#confirm-ok").addEventListener("click", async (event) => {
+  event.preventDefault();
+  if (!pendingOrder) return;
+  $("#confirm-ok").disabled = true;
+  try {
+    await api("/api/orders", {
+      method: "POST", body: JSON.stringify({ listingId: pendingOrder.id, buyerCharacterId: state.buyerId }),
+    });
+    $("#confirm").close();
+    toast(t("ordered"));
+    loadCatalog();
+  } catch (err) {
+    $("#confirm-error").textContent = errorText(err.message);
+  } finally {
+    $("#confirm-ok").disabled = false;
+  }
+});
+
+// --------------------------------------------------------------------------
+// Orders and listings
+// --------------------------------------------------------------------------
+function statusCell(status, hint) {
+  return el("td", {}, el("div", { class: `status status-${status}` }, t(`st_${status}`)), hint ? el("div", { class: "sub" }, hint) : null);
+}
+
+async function loadOrders() {
+  const tbody = $("#orders-table tbody");
+  try {
+    const { orders } = await api("/api/orders");
+    tbody.replaceChildren(...orders.map((o) => {
+      let hint = null;
+      if (o.status === "reserved") hint = t("hintShipBy", { date: dateTime(o.shipBy) });
+      if (o.status === "sent" && o.payBy) hint = t("hintPayBy", { date: dateTime(o.payBy) });
+      if (o.mismatch) hint = t("hintMismatch", { r: o.mismatch });
+      const cancel = o.status === "reserved"
+        ? el("button", { onclick: () => cancelOrder(o.id) }, t("cancelOrder")) : null;
+      return el("tr", {},
+        itemCell({ ...o, itemKey: o.itemKey ?? "", itemId: o.itemId }),
+        el("td", { class: "num" }, String(o.quantity)),
+        el("td", { class: "num" }, money(o.price)),
+        el("td", {}, t(o.role)),
+        el("td", {}, o.role === "buyer" ? o.seller : o.buyer),
+        statusCell(o.status, hint),
+        el("td", {}, cancel));
+    }));
+    $("#orders-empty").hidden = orders.length > 0;
+    refreshTooltips();
+  } catch (err) {
+    toast(errorText(err.message));
+  }
+}
+
+async function cancelOrder(id) {
+  if (!confirm(t("confirmCancel"))) return;
+  try {
+    await api(`/api/orders/${id}/cancel`, { method: "POST" });
+    toast(t("cancelled"));
+    loadOrders();
+  } catch (err) {
+    toast(errorText(err.message));
+  }
+}
+
+async function loadListings() {
+  const tbody = $("#listings-table tbody");
+  try {
+    const { listings } = await api("/api/my-listings");
+    tbody.replaceChildren(...listings.map((l) => el("tr", {},
+      itemCell(l),
+      el("td", { class: "num" }, String(l.quantity)),
+      el("td", { class: "num" }, money(l.price)),
+      el("td", {}, l.character),
+      statusCell(l.status, null))));
+    $("#listings-empty").hidden = listings.length > 0;
+    refreshTooltips();
+  } catch (err) {
+    toast(errorText(err.message));
+  }
+}
+
+// --------------------------------------------------------------------------
+// Navigation and start-up
+// --------------------------------------------------------------------------
+function show(view) {
+  state.view = view;
+  for (const v of ["catalog", "orders", "listings"]) $(`#view-${v}`).hidden = v !== view;
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  if (view === "catalog") loadCatalog();
+  if (view === "orders") loadOrders();
+  if (view === "listings") loadListings();
+}
+
+document.querySelectorAll("#nav button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+$("#buyer").addEventListener("change", (e) => {
+  state.buyerId = Number(e.target.value);
+  localStorageSet("buyer", state.buyerId);
+  loadCatalog();
+});
+$("#market").addEventListener("change", (e) => { state.market = Number(e.target.value); loadCatalog(); });
+document.querySelectorAll("#faction-wrap button").forEach((b) => b.addEventListener("click", () => {
+  state.faction = b.dataset.faction;
+  updateFactionButtons();
+  loadCatalog();
+}));
+let searchTimer;
+$("#search").addEventListener("input", (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.search = e.target.value.trim(); loadCatalog(); }, 300);
+});
+$("#more").addEventListener("click", () => { state.offset += PAGE; loadCatalog(true); });
+$("#logout").addEventListener("click", async () => {
+  await api("/auth/logout", { method: "POST" }).catch(() => {});
+  location.href = "/";
+});
+
+async function start() {
+  try {
+    state.me = await api("/api/me");
+  } catch {
+    state.me = null;
+  }
+  const logged = !!state.me;
+  $("#login").hidden = logged;
+  $("#logout").hidden = !logged;
+  $("#nav").hidden = !logged;
+  $("#intro").hidden = logged;
+  $("#battletag").textContent = state.me?.battletag ?? "";
+  state.markets = (await api("/api/markets").catch(() => ({ markets: [] }))).markets;
+  setupCatalogControls();
+  show("catalog");
+}
+
+start();

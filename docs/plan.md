@@ -152,12 +152,14 @@ requested ──► reserved ──► sent ──► paid
 7. [ ] Mise en ligne : compte Cloudflare, client Battle.net, secrets, domaine.
 8. [ ] Limitation de débit.
 
-### Phase 4 — Site web
-1. Connexion Battle.net.
-2. Catalogue filtré par groupe de royaumes × faction, recherche, tri, ancienneté de l'annonce.
-3. Pour chaque annonce : personnages de l'utilisateur pouvant l'acheter, sinon raison affichée.
-4. Passage de commande, suivi « mes achats » / « mes ventes », activité récente du vendeur.
-5. Info-bulles d'objets (Wowhead) pour l'affichage.
+### Phase 4 — Site web (servi par le même Worker, `server/public/`)
+1. ✅ Connexion Battle.net (cookie de session, requêtes modifiantes limitées à l'origine du site).
+2. ✅ Catalogue par marché : public (groupe de royaumes × faction, le plus actif par défaut) ou, connecté,
+   pour le personnage choisi (celui du marché le plus fourni par défaut) ; recherche sans accents, pagination.
+3. ✅ Chaque annonce : couleur de qualité, info-bulle Wowhead (bonus IDs compris), vendeur et réputation, ancienneté.
+4. ✅ Commande avec confirmation (délais d'envoi et de paiement expliqués), « Mes commandes » (statut, échéance,
+   annulation), « Mes annonces » telles que publiées par l'app.
+5. ✅ Français / anglais selon le navigateur.
 
 ### Phase 5 — Bêta fermée
 - Test complet avec la guilde sur un seul groupe de royaumes.

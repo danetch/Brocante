@@ -227,6 +227,19 @@ describe("Brocante server", () => {
         expect((await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries).toHaveLength(1);
     });
 
+    it("lists markets publicly and the seller's own listings", async () => {
+        await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(WOOL_KEY, WOOL, 20, 50000)] }]));
+        const res = await t.request("/api/markets");
+        const { markets } = (await res.json()) as any;
+        const ysondre = markets.find((m: any) => m.connectedRealmId === 1335);
+        expect(ysondre).toMatchObject({ realms: ["Ysondre"], horde: 1, alliance: 0 });
+        expect(markets.find((m: any) => m.connectedRealmId === 1086)).toMatchObject({ horde: 0, alliance: 0 });
+
+        const mine = (await seller.get("/api/my-listings")).body.listings;
+        expect(mine).toEqual([expect.objectContaining({ character: "Lofo-Ysondre", name: "Étoffe de laine", status: "active" })]);
+        expect((await buyer.get("/api/my-listings")).body.listings).toEqual([]);
+    });
+
     it("hides listings whose seller stopped synchronizing", async () => {
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(WOOL_KEY, WOOL, 20, 50000)] }]));
         t.clock.now += 15 * 86400;

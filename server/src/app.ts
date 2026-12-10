@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { authMiddleware, authRoutes, requireUser } from "./auth";
 import { type AppEnv, type Deps, defaultDeps } from "./env";
-import { cancelOrder, catalog, myCharacters, myOrders, placeOrder } from "./market";
+import { cancelOrder, catalog, markets, myCharacters, myListings, myOrders, placeOrder } from "./market";
 import { sync } from "./sync";
 import { HttpError } from "./util";
 
@@ -37,7 +37,11 @@ export function createApp(deps: Deps = defaultDeps) {
         return c.json(await sync(c.env, deps, c.get("user")!.id, body));
     });
 
-    // --- Catalog ------------------------------------------------------------
+    app.get("/api/my-listings", requireUser, async (c) => c.json({ listings: await myListings(c.env, c.get("user")!.id) }));
+
+    // --- Markets and catalog -----------------------------------------------
+    app.get("/api/markets", async (c) => c.json({ markets: await markets(c.env, deps) }));
+
     // Either ?buyer=<characterId> (logged in: that character's market, without own listings)
     // or ?realm=<connectedRealmId>&faction=ALLIANCE|HORDE (public browsing).
     app.get("/api/catalog", async (c) => {

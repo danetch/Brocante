@@ -38,6 +38,7 @@ export interface CatalogQuery {
 export interface CatalogEntry {
     id: number;
     itemId: number | null;
+    itemKey: string;
     link: string;
     name: string;
     quantity: number;
@@ -65,7 +66,7 @@ export async function catalog(env: Env, deps: Deps, q: CatalogQuery): Promise<Ca
     }
     params.push(q.limit, q.offset);
     const rows = await env.DB.prepare(
-        `SELECT l.id, l.item_id, l.link, l.name, l.quantity, l.price, l.last_seen, c.name AS seller, c.realm_name,
+        `SELECT l.id, l.item_id, l.item_key, l.link, l.name, l.quantity, l.price, l.last_seen, c.name AS seller, c.realm_name,
             (SELECT COUNT(*) FROM orders o JOIN characters sc ON sc.id = o.seller_character_id
               WHERE sc.user_id = c.user_id AND o.status = 'completed') AS completed,
             (SELECT COUNT(*) FROM orders o JOIN characters sc ON sc.id = o.seller_character_id
@@ -75,11 +76,11 @@ export async function catalog(env: Env, deps: Deps, q: CatalogQuery): Promise<Ca
          ORDER BY l.name COLLATE NOCASE, l.price
          LIMIT ? OFFSET ?`,
     ).bind(...params).all<{
-        id: number; item_id: number | null; link: string; name: string; quantity: number; price: number; last_seen: number;
-        seller: string; realm_name: string; completed: number; expired: number;
+        id: number; item_id: number | null; item_key: string; link: string; name: string; quantity: number; price: number;
+        last_seen: number; seller: string; realm_name: string; completed: number; expired: number;
     }>();
     return rows.results.map((r) => ({
-        id: r.id, itemId: r.item_id, link: r.link, name: r.name, quantity: r.quantity, price: r.price,
+        id: r.id, itemId: r.item_id, itemKey: r.item_key, link: r.link, name: r.name, quantity: r.quantity, price: r.price,
         seller: r.seller, sellerRealm: r.realm_name, lastSeen: r.last_seen,
         sellerCompleted: r.completed, sellerExpired: r.expired,
     }));
@@ -156,6 +157,8 @@ export async function cancelOrder(env: Env, deps: Deps, userId: number, orderId:
 export interface MyOrder {
     id: number;
     role: "buyer" | "seller";
+    itemId: number | null;
+    itemKey: string;
     link: string;
     name: string;
     quantity: number;
@@ -171,18 +174,84 @@ export interface MyOrder {
 
 export async function myOrders(env: Env, userId: number): Promise<MyOrder[]> {
     const rows = await env.DB.prepare(
-        `SELECT o.id, o.link, o.name, o.quantity, o.price, o.status, o.created_at, o.ship_by, o.pay_by, o.mismatch,
+        `SELECT o.id, o.item_id, o.item_key, o.link, o.name, o.quantity, o.price, o.status, o.created_at, o.ship_by, o.pay_by, o.mismatch,
                 s.name || '-' || s.realm_name AS seller, b.name || '-' || b.realm_name AS buyer, s.user_id AS seller_user
          FROM orders o JOIN characters s ON s.id = o.seller_character_id JOIN characters b ON b.id = o.buyer_character_id
          WHERE s.user_id = ? OR b.user_id = ?
          ORDER BY o.id DESC LIMIT 100`,
     ).bind(userId, userId).all<{
-        id: number; link: string; name: string; quantity: number; price: number; status: string; created_at: number;
+        id: number; item_id: number | null; item_key: string; link: string; name: string; quantity: number; price: number;
+        status: string; created_at: number;
         ship_by: number; pay_by: number | null; mismatch: string | null; seller: string; buyer: string; seller_user: number;
     }>();
     return rows.results.map((r) => ({
-        id: r.id, role: r.seller_user === userId ? "seller" : "buyer", link: r.link, name: r.name, quantity: r.quantity,
+        id: r.id, role: r.seller_user === userId ? "seller" : "buyer", itemId: r.item_id, itemKey: r.item_key, link: r.link, name: r.name, quantity: r.quantity,
         price: r.price, status: r.status, seller: r.seller, buyer: r.buyer, createdAt: r.created_at, shipBy: r.ship_by,
         payBy: r.pay_by, mismatch: r.mismatch,
+    }));
+}
+
+// ----------------------------------------------------------------------------
+// Markets and the seller's own listings
+// ----------------------------------------------------------------------------
+export interface Market {
+    connectedRealmId: number;
+    realms: string[];
+    alliance: number;   // active listings
+    horde: number;
+}
+
+// Connected-realm groups known to the server, with their realms and active listings per faction.
+export async function markets(env: Env, deps: Deps): Promise<Market[]> {
+    const realms = await env.DB.prepare(
+        "SELECT connected_realm_id, name FROM realms WHERE region = ? AND connected_realm_id IS NOT NULL ORDER BY name",
+    ).bind(env.REGION).all<{ connected_realm_id: number; name: string }>();
+    const counts = await env.DB.prepare(
+        `SELECT c.connected_realm_id, c.faction, COUNT(*) AS n FROM listings l JOIN characters c ON c.id = l.character_id
+         WHERE l.status = 'active' AND l.last_seen >= ? AND c.connected_realm_id IS NOT NULL
+         GROUP BY c.connected_realm_id, c.faction`,
+    ).bind(deps.now() - STALE_AFTER).all<{ connected_realm_id: number; faction: string; n: number }>();
+    const byId = new Map<number, Market>();
+    for (const r of realms.results) {
+        const m = byId.get(r.connected_realm_id) ?? { connectedRealmId: r.connected_realm_id, realms: [], alliance: 0, horde: 0 };
+        m.realms.push(r.name);
+        byId.set(r.connected_realm_id, m);
+    }
+    for (const c of counts.results) {
+        const m = byId.get(c.connected_realm_id);
+        if (!m) continue;
+        if (c.faction === "ALLIANCE") m.alliance = c.n;
+        if (c.faction === "HORDE") m.horde = c.n;
+    }
+    return [...byId.values()].sort((a, b) => a.realms[0].localeCompare(b.realms[0]));
+}
+
+export interface MyListing {
+    id: number;
+    character: string;
+    itemId: number | null;
+    itemKey: string;
+    link: string;
+    name: string;
+    quantity: number;
+    price: number;
+    status: string;
+    lastSeen: number;
+}
+
+export async function myListings(env: Env, userId: number): Promise<MyListing[]> {
+    const rows = await env.DB.prepare(
+        `SELECT l.id, c.name || '-' || c.realm_name AS character, l.item_id, l.item_key, l.link, l.name, l.quantity,
+                l.price, l.status, l.last_seen
+         FROM listings l JOIN characters c ON c.id = l.character_id
+         WHERE c.user_id = ? AND l.status NOT IN ('removed', 'sold')
+         ORDER BY character, l.name COLLATE NOCASE`,
+    ).bind(userId).all<{
+        id: number; character: string; item_id: number | null; item_key: string; link: string; name: string;
+        quantity: number; price: number; status: string; last_seen: number;
+    }>();
+    return rows.results.map((r) => ({
+        id: r.id, character: r.character, itemId: r.item_id, itemKey: r.item_key, link: r.link, name: r.name,
+        quantity: r.quantity, price: r.price, status: r.status, lastSeen: r.last_seen,
     }));
 }

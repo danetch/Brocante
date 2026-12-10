@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brocante</title>
+  <meta name="description" content="Brocante : vendez par courrier contre remboursement les objets qui dorment dans vos sacs World of Warcraft.">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <script>const whTooltips = { colorLinks: false, iconizeLinks: true, renameLinks: false, iconSize: "small" };</script>
+  <script src="https://wow.zamimg.com/js/tooltips.js" async></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><img src="/logo.png" alt=""><span>Brocante</span></a>
+    <nav id="nav" hidden>
+      <button data-view="catalog" data-t="navCatalog"></button>
+      <button data-view="orders" data-t="navOrders"></button>
+      <button data-view="listings" data-t="navListings"></button>
+    </nav>
+    <div class="account">
+      <span id="battletag"></span>
+      <a id="login" class="button primary" href="/auth/login" data-t="login"></a>
+      <button id="logout" hidden data-t="logout"></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="intro" hidden>
+      <h1 data-t="introTitle"></h1>
+      <p class="lead" data-t="introLead"></p>
+      <ol class="steps">
+        <li><strong data-t="step1Title"></strong><span data-t="step1"></span></li>
+        <li><strong data-t="step2Title"></strong><span data-t="step2"></span></li>
+        <li><strong data-t="step3Title"></strong><span data-t="step3"></span></li>
+      </ol>
+    </section>
+
+    <section id="view-catalog" class="view">
+      <div class="toolbar">
+        <label id="buyer-wrap" hidden><span data-t="buyAs"></span>
+          <select id="buyer"></select>
+        </label>
+        <label id="market-wrap" hidden><span data-t="market"></span>
+          <select id="market"></select>
+        </label>
+        <div id="faction-wrap" class="segmented" hidden>
+          <button data-faction="ALLIANCE" data-t="alliance"></button>
+          <button data-faction="HORDE" data-t="horde"></button>
+        </div>
+        <input id="search" type="search" autocomplete="off" data-t-placeholder="search">
+      </div>
+      <p id="catalog-note" class="note"></p>
+      <table class="items" id="catalog-table">
+        <thead><tr>
+          <th data-t="colItem"></th><th class="num" data-t="colQty"></th><th class="num" data-t="colPrice"></th>
+          <th data-t="colSeller"></th><th data-t="colSeen"></th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="catalog-empty" class="empty" hidden data-t="emptyCatalog"></p>
+      <button id="more" hidden data-t="more"></button>
+    </section>
+
+    <section id="view-orders" class="view" hidden>
+      <h2 data-t="navOrders"></h2>
+      <table class="items" id="orders-table">
+        <thead><tr>
+          <th data-t="colItem"></th><th class="num" data-t="colQty"></th><th class="num" data-t="colPrice"></th>
+          <th data-t="colRole"></th><th data-t="colOther"></th><th data-t="colStatus"></th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="orders-empty" class="empty" hidden data-t="emptyOrders"></p>
+    </section>
+
+    <section id="view-listings" class="view" hidden>
+      <h2 data-t="navListings"></h2>
+      <p class="note" data-t="listingsNote"></p>
+      <table class="items" id="listings-table">
+        <thead><tr>
+          <th data-t="colItem"></th><th class="num" data-t="colQty"></th><th class="num" data-t="colPrice"></th>
+          <th data-t="colCharacter"></th><th data-t="colStatus"></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="listings-empty" class="empty" hidden data-t="emptyListings"></p>
+    </section>
+  </main>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <h3 data-t="confirmTitle"></h3>
+      <p id="confirm-item" class="confirm-item"></p>
+      <p id="confirm-text"></p>
+      <p id="confirm-error" class="error"></p>
+      <div class="actions">
+        <button value="cancel" data-t="cancel"></button>
+        <button id="confirm-ok" value="ok" class="primary" data-t="confirmOrder"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" hidden></div>
+
+  <footer>
+    <span data-t="footer"></span>
+    <a href="https://github.com/danetch/Brocante" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
