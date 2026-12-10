@@ -199,8 +199,7 @@ function UI.Refresh()
     content:SetHeight(math.max(1, #items * ROW_HEIGHT))
     emptyText:SetShown(#items == 0)
     footerText:SetText(ns.Inventory.BankScanned() and "" or ns.L.BANK_NOT_SCANNED)
-    frame.allTab:SetEnabled(filter ~= "all")
-    frame.listedTab:SetEnabled(filter ~= "listed")
+    PanelTemplates_SetTab(frame, filter == "all" and 1 or 2)
     frame.unlistAllButton:SetEnabled(ns.Listings.Count() > 0)
 end
 
@@ -258,7 +257,7 @@ local function ConfirmListGroup(group)
     StaticPopup_Show("BROCANTE_LIST_GROUP", text, nil, { candidates = candidates, name = group.name })
 end
 
-local function ShowGroupMenu(owner)
+function UI.ShowGroupMenu(owner)
     local L = ns.L
     MenuUtil.CreateContextMenu(owner, function(_, root)
         if not ns.Inventory.IsBankOpen() then
@@ -297,23 +296,29 @@ local function CreateWindow()
     title:SetPoint("TOP", 0, -5)
     title:SetText(L.WINDOW_TITLE .. " - " .. ns.charKey)
 
-    frame.allTab = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    frame.allTab:SetSize(140, 22)
-    frame.allTab:SetPoint("TOPLEFT", 14, -32)
-    frame.allTab:SetText(L.FILTER_ALL)
-    frame.allTab:SetScript("OnClick", function() filter = "all"; UI.Refresh() end)
-
-    frame.listedTab = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    frame.listedTab:SetSize(140, 22)
-    frame.listedTab:SetPoint("LEFT", frame.allTab, "RIGHT", 6, 0)
-    frame.listedTab:SetText(L.FILTER_LISTED)
-    frame.listedTab:SetScript("OnClick", function() filter = "listed"; UI.Refresh() end)
-
-    frame.groupButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    frame.groupButton:SetSize(180, 22)
-    frame.groupButton:SetPoint("TOPRIGHT", -14, -32)
-    frame.groupButton:SetText(L.BTN_LIST_GROUP)
-    frame.groupButton:SetScript("OnClick", ShowGroupMenu)
+    -- Tabs along the top of the list; classic bottom tabs if the top-tab template is missing.
+    local ok = C_XMLUtil and C_XMLUtil.GetTemplateInfo
+        and C_XMLUtil.GetTemplateInfo("PanelTopTabButtonTemplate") ~= nil
+    local template = ok and "PanelTopTabButtonTemplate" or "PanelTabButtonTemplate"
+    local firstTab = CreateFrame("Button", "BrocanteFrameTab1", frame, template)
+    local secondTab = CreateFrame("Button", "BrocanteFrameTab2", frame, template)
+    frame.Tabs = { firstTab, secondTab }
+    for i, tab in ipairs(frame.Tabs) do
+        tab:SetID(i)
+        tab:SetText(i == 1 and L.FILTER_ALL or L.FILTER_LISTED)
+        PanelTemplates_TabResize(tab, 15)
+        tab:SetScript("OnClick", function(self)
+            filter = self:GetID() == 1 and "all" or "listed"
+            UI.Refresh()
+        end)
+    end
+    if ok then
+        firstTab:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 14, -56)
+    else
+        firstTab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
+    end
+    secondTab:SetPoint("LEFT", firstTab, "RIGHT", 2, 0)
+    PanelTemplates_SetNumTabs(frame, 2)
 
     frame.unlistAllButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     frame.unlistAllButton:SetSize(110, 22)

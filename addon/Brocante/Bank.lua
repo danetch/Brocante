@@ -254,7 +254,19 @@ function Bank.RefreshPanel()
     panel:Show()
 end
 
+-- "List a bank tab..." button under the bank window.
+local listButton
+local function EnsureListButton()
+    if listButton or not BankFrame then return end
+    listButton = CreateFrame("Button", nil, BankFrame, "UIPanelButtonTemplate")
+    listButton:SetText(ns.L.BTN_LIST_GROUP_BANK)
+    listButton:SetSize(listButton:GetFontString():GetStringWidth() + 32, 24)
+    listButton:SetPoint("TOP", BankFrame, "BOTTOM", 0, -2)
+    listButton:SetScript("OnClick", function(self) ns.UI.ShowGroupMenu(self) end)
+end
+
 ns.RegisterEvent("BANKFRAME_OPENED", function()
+    EnsureListButton()
     C_Timer.After(0.5, Bank.RefreshPanel)
 end)
 

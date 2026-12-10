@@ -66,6 +66,7 @@ ns.L_frFR = {
     BTN_LIST              = "Vendre",
     BTN_UPDATE            = "Modifier",
     BTN_UNLIST            = "Retirer",
+    BTN_LIST_GROUP_BANK   = "Brocante : vendre un onglet...",
     BTN_LIST_GROUP        = "Vendre un onglet...",
     MENU_OPEN_BANK        = "Ouvrez votre banque pour vendre un onglet",
     CONFIRM_LIST_GROUP    = "Mettre en vente %s objet(s) de « %s » au prix suggéré ?\n\nLes objets sans prix de référence sont ignorés.",
