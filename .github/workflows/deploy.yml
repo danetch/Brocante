@@ -53,13 +53,13 @@ jobs:
       - name: Database (created on the first run)
         if: steps.config.outputs.ready == 'true'
         run: |
-          ID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name==="brocante");process.stdout.write(db?db.uuid:"")})')
+          ID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name==="brocante-eu");process.stdout.write(db?db.uuid:"")})')
           if [ -z "$ID" ]; then
-            npx wrangler d1 create brocante
-            ID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{process.stdout.write(JSON.parse(s).find(d=>d.name==="brocante").uuid)})')
+            npx wrangler d1 create brocante-eu --location weur
+            ID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{process.stdout.write(JSON.parse(s).find(d=>d.name==="brocante-eu").uuid)})')
           fi
           sed -i "s/00000000-0000-0000-0000-000000000000/$ID/" wrangler.jsonc
-          npx wrangler d1 migrations apply brocante --remote
+          npx wrangler d1 migrations apply brocante-eu --remote
 
       - name: Deploy
         if: steps.config.outputs.ready == 'true'
@@ -69,6 +69,7 @@ jobs:
           if [ -n "$PUBLIC_URL" ]; then
             npx wrangler deploy --var "PUBLIC_URL:$PUBLIC_URL"
           else
+            echo "::warning::Variable BROCANTE_SERVER not set: Battle.net login will not work until it is set and the server redeployed."
             npx wrangler deploy
           fi
 

@@ -8,8 +8,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "brocante",
-      // Filled in by `wrangler d1 create brocante` at deployment time.
+      "database_name": "brocante-eu",
+      // Filled in at deployment time (database created in Western Europe, close to EU players).
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }

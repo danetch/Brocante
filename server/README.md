@@ -31,7 +31,7 @@ demande (onglet Actions > Deploy server > Run workflow). Il suffit de renseigner
 Le premier déploiement crée la base D1 et applique les migrations. Dans le client Battle.net,
 l'URL de redirection est `<BROCANTE_SERVER>/auth/callback`.
 
-À la main, depuis un poste : `npx wrangler login`, `npx wrangler d1 create brocante` (reporter
+À la main, depuis un poste : `npx wrangler login`, `npx wrangler d1 create brocante-eu --location weur` (reporter
 l'identifiant dans `wrangler.jsonc`), `wrangler secret put` pour chaque secret, puis
 `npm run db:migrate:remote` et `npm run deploy`.
 
