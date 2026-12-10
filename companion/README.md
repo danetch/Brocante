@@ -36,6 +36,6 @@ cargo run -p brocante-core --example sync_once -- <url du serveur> <jeton> "<dos
 ```
 
 Les versions Windows sont compilées par GitHub Actions (`.github/workflows/ci.yml`) ;
-l'adresse du serveur de production vient de la variable de dépôt `BROCANTE_SERVER`.
+l'adresse du serveur est `https://brocante.danetcherry.workers.dev` par défaut (variable de dépôt `BROCANTE_SERVER` pour en changer).
 La distribution passera par le Microsoft Store (paquet MSIX signé par Microsoft, sans alerte
 SmartScreen).

@@ -18,7 +18,7 @@
   "triggers": { "crons": ["*/15 * * * *"] },
   "vars": {
     "REGION": "eu",
-    "PUBLIC_URL": "http://localhost:8787"
+    "PUBLIC_URL": "https://brocante.danetcherry.workers.dev"
   }
   // Secrets (wrangler secret put ...): BNET_CLIENT_ID, BNET_CLIENT_SECRET, HASH_SECRET
 }

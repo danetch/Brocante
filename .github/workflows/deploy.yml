@@ -4,8 +4,7 @@ name: Deploy server
 # (Settings > Secrets and variables > Actions):
 #   secrets:   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
 #              BNET_CLIENT_ID, BNET_CLIENT_SECRET, HASH_SECRET
-#   variables: BROCANTE_SERVER (public address, e.g. https://brocante.<name>.workers.dev),
-#              optional on the very first deployment
+#   variables: BROCANTE_SERVER (optional): public address, if different from PUBLIC_URL in wrangler.jsonc
 
 on:
   workflow_dispatch:
@@ -69,7 +68,6 @@ jobs:
           if [ -n "$PUBLIC_URL" ]; then
             npx wrangler deploy --var "PUBLIC_URL:$PUBLIC_URL"
           else
-            echo "::warning::Variable BROCANTE_SERVER not set: Battle.net login will not work until it is set and the server redeployed."
             npx wrangler deploy
           fi
 

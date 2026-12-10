@@ -21,7 +21,7 @@ use text::t;
 /// Server used unless the player changes it (set at build time with BROCANTE_SERVER).
 const DEFAULT_SERVER: &str = match option_env!("BROCANTE_SERVER") {
     Some(url) => url,
-    None => "http://localhost:8787",
+    None => "https://brocante.danetcherry.workers.dev",
 };
 const CHECK_EVERY: Duration = Duration::from_secs(15);
 const POLL_EVERY_SECS: i64 = 5 * 60;

@@ -26,7 +26,7 @@ demande (onglet Actions > Deploy server > Run workflow). Il suffit de renseigner
 | `CLOUDFLARE_API_TOKEN` | secret | jeton d'API Cloudflare : modèle « Edit Cloudflare Workers », plus la permission *D1 : Edit* |
 | `BNET_CLIENT_ID`, `BNET_CLIENT_SECRET` | secrets | client créé sur <https://develop.battle.net/access/clients> |
 | `HASH_SECRET` | secret | longue chaîne aléatoire, à ne jamais changer ensuite |
-| `BROCANTE_SERVER` | variable | adresse publique du serveur (connue après le premier déploiement) |
+| `BROCANTE_SERVER` | variable (facultative) | adresse publique, si elle diffère de `PUBLIC_URL` dans `wrangler.jsonc` (actuellement `https://brocante.danetcherry.workers.dev`) |
 
 Le premier déploiement crée la base D1 et applique les migrations. Dans le client Battle.net,
 l'URL de redirection est `<BROCANTE_SERVER>/auth/callback`.
