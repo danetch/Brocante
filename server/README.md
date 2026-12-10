@@ -16,18 +16,24 @@ npm run dev          # http://localhost:8787
 
 ## Mise en ligne
 
-1. Créer un compte Cloudflare, puis `npx wrangler login`.
-2. `npx wrangler d1 create brocante` et reporter l'`database_id` dans `wrangler.jsonc`.
-3. Sur <https://develop.battle.net/access/clients>, créer un client :
-   URL de redirection `https://<votre domaine>/auth/callback`.
-4. Secrets :
-   ```sh
-   npx wrangler secret put BNET_CLIENT_ID
-   npx wrangler secret put BNET_CLIENT_SECRET
-   npx wrangler secret put HASH_SECRET      # longue chaîne aléatoire
-   ```
-5. Mettre `PUBLIC_URL` à l'adresse publique dans `wrangler.jsonc`.
-6. `npm run db:migrate:remote` puis `npm run deploy`.
+Par GitHub Actions (`.github/workflows/deploy.yml`), à chaque modification de `server/` ou à la
+demande (onglet Actions > Deploy server > Run workflow). Il suffit de renseigner, dans
+*Settings > Secrets and variables > Actions* du dépôt :
+
+| Nom | Type | Valeur |
+|---|---|---|
+| `CLOUDFLARE_ACCOUNT_ID` | secret | identifiant du compte Cloudflare |
+| `CLOUDFLARE_API_TOKEN` | secret | jeton d'API Cloudflare : modèle « Edit Cloudflare Workers », plus la permission *D1 : Edit* |
+| `BNET_CLIENT_ID`, `BNET_CLIENT_SECRET` | secrets | client créé sur <https://develop.battle.net/access/clients> |
+| `HASH_SECRET` | secret | longue chaîne aléatoire, à ne jamais changer ensuite |
+| `BROCANTE_SERVER` | variable | adresse publique du serveur (connue après le premier déploiement) |
+
+Le premier déploiement crée la base D1 et applique les migrations. Dans le client Battle.net,
+l'URL de redirection est `<BROCANTE_SERVER>/auth/callback`.
+
+À la main, depuis un poste : `npx wrangler login`, `npx wrangler d1 create brocante` (reporter
+l'identifiant dans `wrangler.jsonc`), `wrangler secret put` pour chaque secret, puis
+`npm run db:migrate:remote` et `npm run deploy`.
 
 ## Connexion
 
