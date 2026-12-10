@@ -188,9 +188,29 @@ local order2 = { id = "T9", seller = "Danetch-Ysondre", buyer = "Lofocet-Ysondre
                  key = wool.key, link = link1, quantity = 6, price = 1 }
 table.insert(ns.db.testOrders, order2)
 bags[6] = { { hyperlink = link1, itemID = 2589, stackCount = 7, isBound = false } }
+-- Slow server: items placed in the bags only appear after 3 polls
+local realPickup = C_Container.PickupContainerItem
+local pending = {}
+C_Container.PickupContainerItem = function(b, s)
+  if cursor and b <= 4 then pending[#pending+1] = { b = b, s = s, item = cursor }; cursor = nil; return end
+  realPickup(b, s)
+end
+local timers = {}
+C_Timer.After = function(_, fn) timers[#timers+1] = fn end
+local function runTimers()
+  local polls = 0
+  while #timers > 0 do
+    local fn = table.remove(timers, 1); fn(); polls = polls + 1
+    if polls == 3 then for _, p in ipairs(pending) do bags[p.b][p.s] = p.item end; pending = {} end
+    assert(polls < 200, "endless loop")
+  end
+end
 ns.Bank.RefreshPanel = function() end  -- no UI in tests
 fire("BANKFRAME_OPENED")
 ns.Bank.WithdrawAll({ order2 })
+runTimers()
+C_Container.PickupContainerItem = realPickup
+C_Timer.After = function(_, fn) fn() end
 local inBags = 0
 for _, b in ipairs({0,1,2,3,4}) do for _, it in pairs(bags[b] or {}) do
   if it.itemID == 2589 then inBags = inBags + it.stackCount end end end

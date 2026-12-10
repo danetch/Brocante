@@ -56,11 +56,43 @@ local function Missing(order)
     return math.max(0, order.quantity - CountInBags(order.key))
 end
 
--- Moves the missing quantity of an order from the bank to the bags, one stack at a time
--- (items stay locked for a moment after each move). Calls done() at the end.
+-- Stacks of this key in the bank that are locked: a move is still in progress.
+local function LockedInBank(key)
+    for _, bag in ipairs(BankContainers()) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.isLocked and info.hyperlink and ns.Items.KeyFromLink(info.hyperlink) == key then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local POLL = 0.2       -- seconds between checks
+local MAX_WAIT = 25    -- checks before giving up (5 seconds)
+
+-- Moves the missing quantity of an order from the bank to the bags, one stack at a time.
+-- Moves are confirmed by the server asynchronously (the warband bank can take a while):
+-- after each move we wait until the bags actually hold the items before going on.
+-- Calls done(ok) at the end.
 local function Withdraw(order, done)
     local L = ns.L
-    local function Step()
+    local waits = 0
+
+    local Step
+
+    local function WaitForMove(expected)
+        if CountInBags(order.key) >= expected or waits >= MAX_WAIT then
+            waits = 0
+            Step()
+            return
+        end
+        waits = waits + 1
+        C_Timer.After(POLL, function() WaitForMove(expected) end)
+    end
+
+    Step = function()
         local need = Missing(order)
         if need <= 0 then
             done(true)
@@ -68,6 +100,12 @@ local function Withdraw(order, done)
         end
         local stack = ns.Mail.StacksIn(order.key, BankContainers())[1]
         if not stack then
+            -- Locked stacks are still moving: try again shortly before giving up.
+            if waits < MAX_WAIT and LockedInBank(order.key) then
+                waits = waits + 1
+                C_Timer.After(POLL, Step)
+                return
+            end
             ns.Print(L.BANK_NOT_FOUND, order.link, need)
             done(false)
             return
@@ -79,6 +117,7 @@ local function Withdraw(order, done)
             return
         end
         local take = math.min(stack.count, need)
+        local expected = CountInBags(order.key) + take
         ClearCursor()
         if take < stack.count then
             C_Container.SplitContainerItem(stack.bag, stack.slot, take)
@@ -87,9 +126,10 @@ local function Withdraw(order, done)
         end
         C_Container.PickupContainerItem(bag, slot)
         ClearCursor()
-        -- The bags update asynchronously: wait before counting again.
-        C_Timer.After(0.4, Step)
+        waits = 0
+        C_Timer.After(POLL, function() WaitForMove(expected) end)
     end
+
     Step()
 end
 
@@ -138,7 +178,8 @@ local function CreatePanel()
     if anchor == UIParent then
         panel:SetPoint("LEFT", UIParent, "CENTER", 200, 0)
     else
-        panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 4, 0)
+        -- Leave room for the bank tab icons along the right edge of the bank frame.
+        panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 48, 0)
     end
     panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     panel.title:SetPoint("TOP", 0, -5)
