@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brocante</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Brocante</h1>
+    <p id="summary" class="summary"></p>
+  </header>
+
+  <main>
+    <section>
+      <h2 data-t="account"></h2>
+      <div class="row">
+        <p id="account-text"></p>
+        <button id="login" class="primary" data-t="login"></button>
+        <button id="logout" data-t="logout"></button>
+      </div>
+    </section>
+
+    <section>
+      <h2 data-t="game"></h2>
+      <div class="row">
+        <p id="wow-dir" class="path"></p>
+        <button id="pick-dir" data-t="change"></button>
+      </div>
+      <p id="wow-notes" class="note"></p>
+    </section>
+
+    <section>
+      <h2 data-t="sync"></h2>
+      <div class="row">
+        <p id="sync-text"></p>
+        <button id="sync-now" data-t="syncNow"></button>
+      </div>
+      <p id="sync-error" class="error"></p>
+      <p id="unknown" class="note"></p>
+    </section>
+
+    <section>
+      <label class="check"><input type="checkbox" id="autostart"> <span data-t="autostart"></span></label>
+      <p class="note" data-t="background"></p>
+    </section>
+
+    <details>
+      <summary data-t="advanced"></summary>
+      <div class="row">
+        <input id="server-url" type="url" spellcheck="false">
+        <button id="save-server" data-t="save"></button>
+      </div>
+      <p id="server-error" class="error"></p>
+    </details>
+  </main>
+
+  <footer>
+    <button id="open-site" class="link" data-t="openSite"></button>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

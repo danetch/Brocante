@@ -128,14 +128,15 @@ requested ──► reserved ──► sent ──► paid
    C'est ce journal que l'app envoie au serveur.
 9. Localisation FR / EN.
 
-### Phase 2 — App compagnon
-1. Choix technique (à trancher : Tauri, Electron ou Python packagé).
-2. Localisation du dossier WoW et du dossier `WTF/Account/<COMPTE>/SavedVariables/`.
-3. Parseur des SavedVariables (Lua → JSON).
-4. Connexion Battle.net (OAuth) via le serveur, stockage sécurisé du jeton.
-5. Synchronisation : détection de la modification du fichier (fermeture du jeu / `/reload`)
-   → envoi des annonces et du journal → récupération des commandes → écriture de `Data.lua`.
-6. Icône dans la barre des tâches, état de synchro, notifications (« nouvelle commande »).
+### Phase 2 — App compagnon (Tauri, Windows) — voir `companion/README.md`
+1. ✅ Choix technique : Tauri (Rust + petite fenêtre web), distribution par le Microsoft Store.
+2. ✅ Localisation du dossier WoW (registre, emplacements courants, choix manuel) et des comptes `WTF/Account/*`.
+3. ✅ Lecteur de SavedVariables (Lua → JSON), testé sur un vrai fichier (9 personnages, 175 annonces, 189 événements).
+4. ✅ Connexion Battle.net par le navigateur (retour sur 127.0.0.1), jeton dans le gestionnaire d'identifiants Windows.
+5. ✅ Synchronisation : envoi à chaque écriture de Brocante.lua, commandes récupérées toutes les 5 min,
+   `Data.lua` réécrit seulement s'il change (écriture atomique).
+6. ✅ Icône dans la zone de notification (état, synchroniser, site, réglages, quitter), démarrage avec Windows.
+7. [ ] Paquet MSIX et publication sur le Microsoft Store.
 
 ### Phase 3 — Serveur (Cloudflare Workers + D1) — voir `server/README.md`
 1. ✅ Schéma de données (`server/migrations/0001_init.sql`) : utilisateurs, royaumes, personnages,

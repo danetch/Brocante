@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  addon:
+    name: Addon (Lua tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - run: lua5.1 tests/addon_logic.lua
+
+  server:
+    name: Server (Workers tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  companion-core:
+    name: Companion (core tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: companion
+      - run: cargo test -p brocante-core
+
+  companion-windows:
+    name: Companion (Windows build)
+    runs-on: windows-latest
+    needs: companion-core
+    defaults:
+      run:
+        working-directory: companion
+    env:
+      # Address of the production server, set in the repository's Actions variables.
+      BROCANTE_SERVER: ${{ vars.BROCANTE_SERVER }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: companion
+      - run: npm ci
+      - run: cargo test -p brocante-companion
+      - run: npx tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brocante-companion-windows
+          path: |
+            companion/target/release/brocante-companion.exe
+            companion/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

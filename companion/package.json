@@ -1,0 +1,13 @@
+{
+  "name": "brocante-companion",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "tauri": "tauri",
+    "build": "tauri build",
+    "dev": "tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}
