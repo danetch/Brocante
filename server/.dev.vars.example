@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `npm run dev` (never commit .dev.vars)
+BNET_CLIENT_ID=
+BNET_CLIENT_SECRET=
+HASH_SECRET=change-me-to-a-long-random-string

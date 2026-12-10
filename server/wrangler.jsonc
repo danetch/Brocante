@@ -1,0 +1,24 @@
+{
+  // Brocante server: API + web site on Cloudflare Workers, data in D1 (SQLite).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "brocante",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "brocante",
+      // Filled in by `wrangler d1 create brocante` at deployment time.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Expirations and clean-up every 15 minutes.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "vars": {
+    "REGION": "eu",
+    "PUBLIC_URL": "http://localhost:8787"
+  }
+  // Secrets (wrangler secret put ...): BNET_CLIENT_ID, BNET_CLIENT_SECRET, HASH_SECRET
+}

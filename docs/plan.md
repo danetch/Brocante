@@ -137,21 +137,19 @@ requested ──► reserved ──► sent ──► paid
    → envoi des annonces et du journal → récupération des commandes → écriture de `Data.lua`.
 6. Icône dans la barre des tâches, état de synchro, notifications (« nouvelle commande »).
 
-### Phase 3 — Serveur (Cloudflare Workers + D1, à confirmer)
-1. Schéma de données :
-   - `users` (identifiant Battle.net haché)
-   - `characters` (nom, royaume, `connected_realm_id`, faction, user)
-   - `listings` (item, bonus IDs / lien, quantité, prix, vendeur, statut, `last_seen`)
-   - `orders` (listing, acheteur, statut, horodatages)
-   - `events` (journal brut reçu des apps, pour rapprochement)
-   - `reputation` (transactions réussies / échouées)
-   - `realms` (table des royaumes connectés, depuis l'API Game Data)
-2. OAuth Battle.net, scope `wow.profile` : liste des personnages → preuve de propriété.
-3. API : envoi annonces, envoi journal, liste commandes à envoyer, catalogue, passage de commande.
-4. Verrouillage et réservation (un seul acheteur par annonce).
-5. Tâches planifiées : expiration des réservations, des COD, des annonces non revues depuis N jours.
-6. Rapprochement des événements vendeur / acheteur → statut final + réputation.
-7. Limitation de débit, journalisation, sauvegardes.
+### Phase 3 — Serveur (Cloudflare Workers + D1) — voir `server/README.md`
+1. ✅ Schéma de données (`server/migrations/0001_init.sql`) : utilisateurs, royaumes, personnages,
+   annonces, commandes, événements, sessions.
+2. ✅ Connexion Battle.net (scope `wow.profile`) : personnages du compte, groupes de royaumes connectés
+   (API Game Data, en cache), sessions web (cookie) et app (jeton).
+3. ✅ API : synchronisation de l'app, catalogue par marché (groupe de royaumes × faction),
+   commandes avec réservation atomique, annulation, historique.
+4. ✅ Réservation : un seul acheteur par annonce, 72 h pour envoyer, 20 commandes ouvertes max par acheteur.
+5. ✅ Tâches planifiées : commandes non envoyées expirées, annonces périmées masquées, nettoyage.
+6. ✅ Rapprochement des événements vendeur / acheteur → statut final ; réputation (ventes réussies,
+   commandes jamais envoyées).
+7. [ ] Mise en ligne : compte Cloudflare, client Battle.net, secrets, domaine.
+8. [ ] Limitation de débit.
 
 ### Phase 4 — Site web
 1. Connexion Battle.net.
