@@ -52,7 +52,7 @@ C_Item = {
   GetItemInfoInstant = function(id) return id, "", "", "", 0, id == 999 and 12 or 4 end,
   GetItemInfo = function(x)
     x = tostring(x)
-    if x:find("2589") then return "x",x,1,1,1,"","",20,"","",1500,1,1,0 end
+    if x:find("2589") then return "x","|cff0070dd|Hitem:2589::::::::70:62:::::::::|h[Tissu de laine]|h|r",1,1,1,"","",20,"","",1500,1,1,0 end
     if x:find("5555") then return "w",x,1,1,1,"","",1,"","",100,1,1,8 end  -- warbound
     return nil end,
   RequestLoadItemDataByID = function() end,
@@ -222,6 +222,12 @@ bags[6] = nil
 SlashCmdList.BROCANTE("test clear")
 assert(#ns.db.testOrders == 0 and O.State("T1") == nil)
 ns.Listings.RemoveAll()
+
+-- Empty names in links ("[]") are completed once the item data is known
+local empty = "|cff0070dd|Hitem:2589::::::::70:62:::::::::|h[]|h|r"
+assert(ns.Items.CompleteLink(empty):find("Tissu", 1, true), ns.Items.CompleteLink(empty))
+local unknown = "|cff0070dd|Hitem:7777::::::::70:62:::::::::|h[]|h|r"
+assert(ns.Items.CompleteLink(unknown) == unknown)
 
 local types = {}
 for _, e in ipairs(BrocanteDB.events) do types[#types+1] = e.type end

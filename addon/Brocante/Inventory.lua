@@ -51,7 +51,7 @@ local function ReadContainers(containerIDs)
                     local entry = items[key]
                     if not entry then
                         entry = {
-                            link = info.hyperlink,
+                            link = ns.Items.CompleteLink(info.hyperlink),
                             itemID = info.itemID,
                             icon = info.iconFileID,
                             quality = info.quality,

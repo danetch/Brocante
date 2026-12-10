@@ -130,6 +130,7 @@ local function UpdateRow(row, item)
     row.item = item
 
     row.icon:SetTexture(item.icon or 134400) -- question mark icon
+    item.link = ns.Items.CompleteLink(item.link)
     row.name:SetText(item.link)
 
     local detail = listing and ns.Listings.StatusText(listing)

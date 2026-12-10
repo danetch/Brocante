@@ -49,8 +49,25 @@ function Items.KeyFromLink(link)
     return nil
 end
 
--- Display name taken from the hyperlink text, so it works even if the item is not cached yet.
+-- Links read from containers before the item data is loaded have an empty name ("[]").
+-- Returns the same link with its name once the client knows the item, and asks the client
+-- to load it otherwise (GET_ITEM_INFO_RECEIVED then refreshes the window).
+local requested = {}
+function Items.CompleteLink(link)
+    if type(link) ~= "string" or not link:find("|h%[%]|h") then return link end
+    local full = select(2, C_Item.GetItemInfo(link))
+    if full and not full:find("|h%[%]|h") then return full end
+    local itemID = tonumber(link:match("|Hitem:(%d+)"))
+    if itemID and not requested[itemID] then
+        requested[itemID] = true
+        C_Item.RequestLoadItemDataByID(itemID)
+    end
+    return link
+end
+
+-- Display name taken from the hyperlink text.
 function Items.NameFromLink(link)
+    link = Items.CompleteLink(link)
     return link and link:match("|h%[(.-)%]|h") or "?"
 end
 

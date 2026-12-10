@@ -65,7 +65,7 @@ function Listings.Set(item, quantity, priceGold, silent)
         listing = { key = item.key, createdAt = now }
         ns.char.listings[item.key] = listing
     end
-    listing.link = item.link
+    listing.link = ns.Items.CompleteLink(item.link)
     listing.itemID = item.itemID
     listing.icon = item.icon
     listing.quantity = quantity
@@ -192,6 +192,7 @@ function Listings.Reconcile()
         end
     end
     for key, listing in pairs(ns.char.listings) do
+        listing.link = ns.Items.CompleteLink(listing.link) -- repair names saved empty
         local available = ns.Inventory.Available(key)
         if listing.status == "shipped" then
             -- In the mail: nothing to compare with the bags.
