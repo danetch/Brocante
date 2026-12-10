@@ -49,6 +49,7 @@ BrocanteDB = {
   },
   warband = { scannedAt = 1765200000, items = { ... } },     -- banque de bataillon, commune au compte
   settings = { vendorMarkup = 3 },
+  expiredCounts = { [key] = 1 },                             -- enchères expirées par objet (mode automatique)
   testOrders = { ... },                                      -- commandes de test (/broc test)
   orderState = { ["4821"] = { status = "sent", sentAt = 1765200000 } },                           -- multiplicateur du prix PNJ (/broc markup)
   events = {

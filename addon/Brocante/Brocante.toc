@@ -19,4 +19,5 @@ Listings.lua
 Orders.lua
 Mail.lua
 Bank.lua
+Auto.lua
 UI.lua

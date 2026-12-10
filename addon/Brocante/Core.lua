@@ -41,6 +41,7 @@ end
 --   characters = { ["Name-Realm"] = <character> },
 --   warband    = { items = {...}, scannedAt = ts },   -- shared by all characters
 --   settings   = { vendorMarkup = 3 },
+--   expiredCounts = { [itemKey] = n },               -- expired auctions per item (automatic mode)
 --   testOrders = { <order> },                         -- created with /broc test
 --   orderState = { [orderId] = { status, sentAt, paidAt, ... } },
 --   events     = { {id, ts, type, character, ...} },  -- journal read by the companion app
@@ -63,6 +64,7 @@ local function InitDB()
     db.settings = db.settings or {}
     db.testOrders = db.testOrders or {}
     db.orderState = db.orderState or {}
+    db.expiredCounts = db.expiredCounts or {}
 
     local key = ns.CharacterKey()
     local char = db.characters[key] or {}
@@ -164,6 +166,10 @@ SlashCmdList.BROCANTE = function(msg)
         else
             ns.Orders.CreateTest(arg)
         end
+    elseif cmd:match("^auto") then
+        local arg = cmd:match("^auto%s+(%S+)")
+        if arg == "on" or arg == "off" then ns.Auto.SetEnabled(arg == "on") end
+        ns.Print(ns.Auto.IsEnabled() and L.AUTO_ON or L.AUTO_OFF)
     elseif cmd:match("^markup") then
         local value = tonumber((cmd:match("^markup%s+([%d%.,]+)") or ""):gsub(",", "."), nil)
         if value and value > 0 then
@@ -177,6 +183,7 @@ SlashCmdList.BROCANTE = function(msg)
         ns.Print(L.HELP_SCAN)
         ns.Print(L.HELP_LIST)
         ns.Print(L.HELP_MARKUP)
+        ns.Print(L.HELP_AUTO)
         ns.Print(L.HELP_TEST)
         ns.Print(L.HELP_HELP)
     end

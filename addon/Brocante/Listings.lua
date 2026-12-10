@@ -73,6 +73,7 @@ function Listings.Set(item, quantity, priceGold, silent)
     listing.status = "active"
     listing.updatedAt = now
     listing.lastSeen = now
+    if ns.Auto then ns.Auto.Reset(item.key) end
 
     ns.LogEvent(isNew and "listing_created" or "listing_updated", Snapshot(listing))
     if not silent then

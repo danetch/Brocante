@@ -20,11 +20,16 @@ local frameMock = { RegisterEvent=function(self,e) end, SetScript=function(self,
 function CreateFrame() return frameMock end
 SlashCmdList = {}
 local hooks = {}
-function hooksecurefunc(name, fn) hooks[name] = fn end
+function hooksecurefunc(name, fn)
+  local prev = hooks[name]
+  hooks[name] = prev and function(...) prev(...); fn(...) end or fn
+end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function InCombatLockdown() return false end
 function SendMail() end
 function TakeInboxItem() end
+function AutoLootMailItem() end
+AUCTION_EXPIRED_MAIL_SUBJECT = "Vente aux enchères expirée : %s"
 local inbox = {}
 function GetInboxNumItems() return #inbox end
 function GetInboxHeaderInfo(i) local m = inbox[i]
@@ -59,7 +64,7 @@ C_Item = {
 }
 
 local ns = {}
-for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Pricing.lua","Inventory.lua","Listings.lua","Orders.lua","Mail.lua","Bank.lua"}) do
+for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Pricing.lua","Inventory.lua","Listings.lua","Orders.lua","Mail.lua","Bank.lua","Auto.lua"}) do
   assert(loadfile((ROOT or "./") .. "addon/Brocante/"..f))("Brocante", ns)
 end
 ns.UI = { Refresh = function() end }
@@ -228,6 +233,27 @@ local empty = "|cff0070dd|Hitem:2589::::::::70:62:::::::::|h[]|h|r"
 assert(ns.Items.CompleteLink(empty):find("Tissu", 1, true), ns.Items.CompleteLink(empty))
 local unknown = "|cff0070dd|Hitem:7777::::::::70:62:::::::::|h[]|h|r"
 assert(ns.Items.CompleteLink(unknown) == unknown)
+
+-- Automatic mode: two expired auctions of the same item -> listed once it is in the bags
+ns.Listings.RemoveAll()
+for b = 0, 4 do for sl, it in pairs(bags[b] or {}) do if it.itemID == 2589 then bags[b][sl] = nil end end end
+ns.char.bank.items = {}; ns.db.warband.items = {}
+ns.Inventory.ScanNow()
+local function expired(i) inbox[i] = { sender = "Hôtel des ventes", subject = "Vente aux enchères expirée : Tissu de laine",
+                                       items = { { link = link1b, count = 2 } } } end
+expired(1); hooks.TakeInboxItem(1, 1); hooks.AutoLootMailItem(1)   -- same mail twice: counted once
+assert(ns.db.expiredCounts[wool.key] == 1)
+inbox[1].items[1].count = 2; inbox[1].sender = "Hôtel des ventes "  -- another mail
+hooks.AutoLootMailItem(1)
+assert(ns.db.expiredCounts[wool.key] == 2)
+ns.Inventory.ScanNow()
+assert(not ns.Listings.Get(wool.key), "not in the bags yet")
+bags[0][2] = { hyperlink = link1b, itemID = 2589, stackCount = 2, isBound = false }; ns.Inventory.ScanNow()
+assert(ns.Listings.Get(wool.key) and ns.Listings.Get(wool.key).status == "active", "auto-listed")
+assert(ns.db.expiredCounts[wool.key] == nil, "count reset once listed")
+SlashCmdList.BROCANTE("auto off"); assert(not ns.Auto.IsEnabled())
+SlashCmdList.BROCANTE("auto on"); assert(ns.Auto.IsEnabled())
+ns.Listings.RemoveAll()
 
 local types = {}
 for _, e in ipairs(BrocanteDB.events) do types[#types+1] = e.type end

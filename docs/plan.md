@@ -121,6 +121,7 @@ requested ──► reserved ──► sent ──► paid
 6. ✅ **Préparation du courrier COD** : un clic remplit destinataire, objet, montant COD et sujet normalisé
    (ex. `[Broc] #<id commande>`). Le joueur valide l'envoi.
 6b. ✅ **Préparation à la banque** : panneau à côté de la banque listant les commandes à envoyer ; « Sortir » / « Tout sortir » déplace les quantités commandées de la banque et de la banque de bataillon vers les sacs.
+6c. ✅ **Mode automatique** : un objet dont l'enchère a expiré deux fois (comptées sur tout le compte, à la reprise de l'objet dans le courrier d'expiration) est mis en vente au prix suggéré ; `/broc auto on|off`.
 7. ✅ **Vérification côté acheteur** : à l'ouverture d'un COD, comparer l'objet joint à la commande attendue
    (itemID + bonus IDs + quantité + montant). Alerte bien visible en cas d'écart ou de COD inconnu.
 8. ✅ **Journal d'événements** : envois, paiements reçus (courrier de paiement COD), retours, COD acceptés.

@@ -178,6 +178,7 @@ function Inventory.ScanNow()
         ns.db.warband.scannedAt = now
     end
     ns.Listings.Reconcile()
+    if ns.Auto then ns.Auto.ProcessPending() end
     if ns.UI then ns.UI.Refresh() end
     return #Inventory.AllSellable()
 end
