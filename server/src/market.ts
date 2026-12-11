@@ -229,12 +229,18 @@ export interface MyOrder {
     payBy: number | null;
     mismatch: string | null;
     quality: { rank: number; ranks: number } | null;
+    buyerCompleted: number;   // the buyer's reputation, useful to the seller
+    buyerUnpaid: number;
 }
 
 export async function myOrders(env: Env, userId: number): Promise<MyOrder[]> {
     const rows = await env.DB.prepare(
         `SELECT o.id, o.item_id, o.item_key, o.link, o.name, o.quantity, o.price, o.status, o.created_at, o.ship_by, o.pay_by, o.mismatch,
-                s.name || '-' || s.realm_name AS seller, b.name || '-' || b.realm_name AS buyer, s.user_id AS seller_user
+                s.name || '-' || s.realm_name AS seller, b.name || '-' || b.realm_name AS buyer, s.user_id AS seller_user,
+                (SELECT COUNT(*) FROM orders x JOIN characters xb ON xb.id = x.buyer_character_id
+                  WHERE xb.user_id = b.user_id AND x.status = 'completed') AS buyer_completed,
+                (SELECT COUNT(*) FROM orders x JOIN characters xb ON xb.id = x.buyer_character_id
+                  WHERE xb.user_id = b.user_id AND x.status = 'returned') AS buyer_unpaid
          FROM orders o JOIN characters s ON s.id = o.seller_character_id JOIN characters b ON b.id = o.buyer_character_id
          WHERE s.user_id = ? OR b.user_id = ?
          ORDER BY o.id DESC LIMIT 100`,
@@ -242,11 +248,13 @@ export async function myOrders(env: Env, userId: number): Promise<MyOrder[]> {
         id: number; item_id: number | null; item_key: string; link: string; name: string; quantity: number; price: number;
         status: string; created_at: number;
         ship_by: number; pay_by: number | null; mismatch: string | null; seller: string; buyer: string; seller_user: number;
+        buyer_completed: number; buyer_unpaid: number;
     }>();
     return rows.results.map((r) => ({
         id: r.id, role: r.seller_user === userId ? "seller" : "buyer", itemId: r.item_id, itemKey: r.item_key, link: r.link, name: r.name, quantity: r.quantity,
         price: r.price, status: r.status, seller: r.seller, buyer: r.buyer, createdAt: r.created_at, shipBy: r.ship_by,
         payBy: r.pay_by, mismatch: r.mismatch, quality: qualityRank(r.link),
+        buyerCompleted: r.buyer_completed, buyerUnpaid: r.buyer_unpaid,
     }));
 }
 

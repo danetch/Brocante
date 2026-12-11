@@ -291,6 +291,9 @@ BrocanteData = { version = 1, orders = {
   { id = "42", seller = "Grokk-Ysondre", buyer = "Danetch-Ysondre", key = wool.key, link = link1, quantity = 1, price = 10000, status = "sent" },
   { id = "43", seller = "Grokk-Ysondre", buyer = "Danetch-Ysondre", key = wool.key, link = link1, quantity = 1, price = 10000, status = "reserved" },
 } }
+assert(ns.Orders.BuyerReputation(BrocanteData.orders[1]) == "")
+BrocanteData.orders[1].buyerCompleted = 3; BrocanteData.orders[1].buyerUnpaid = 1
+assert(ns.Orders.BuyerReputation(BrocanteData.orders[1]):find("3 payé") and ns.Orders.BuyerReputation(BrocanteData.orders[1]):find("1 impayé"))
 ns.Alerts.OnLogin()
 assert(#notices == 2 and sounds == 1, #notices)
 assert(notices[1]:find("1 commande") and notices[2]:find("arrivée"), notices[1])

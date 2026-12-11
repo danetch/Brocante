@@ -10,6 +10,8 @@ const TEXTS = {
     step1Title: "Le vendeur met en vente dans le jeu", step1: "avec l'addon Brocante ; l'app compagnon publie ses annonces ici.",
     step2Title: "L'acheteur commande ici", step2: "avec un personnage sur le royaume et la faction du vendeur : un reroll suffit, sa banque de bataillon fera le reste.",
     step3Title: "Échange par courrier", step3: "le vendeur envoie l'objet contre remboursement, l'addon de l'acheteur vérifie avant de payer.",
+    seenOld: "Ce vendeur ne s'est pas connecté depuis {d} jours : il risque de ne pas envoyer à temps (3 jours).",
+    buyerRep: "{n} achat(s) payé(s)", buyerUnpaid: "{n} impayé(s)", newBuyer: "nouvel acheteur",
     rank: "Rang {n}", rankTitle: "Qualité d'artisanat : rang {n} sur {max}",
     bothFactions: "Toutes", allMarkets: "Tous les marchés", onlyReachable: "Seulement ce que je peux recevoir",
     statListings: "objet en vente|objets en vente", statSellers: "vendeur|vendeurs", statMarkets: "groupe de royaumes|groupes de royaumes",
@@ -58,6 +60,8 @@ const TEXTS = {
     step1Title: "The seller lists items in the game", step1: "with the Brocante addon; the companion app publishes the listings here.",
     step2Title: "The buyer orders here", step2: "with a character on the seller's realm and faction: an alt is enough, the warband bank does the rest.",
     step3Title: "Exchange by mail", step3: "the seller sends the item cash on delivery, the buyer's addon checks it before paying.",
+    seenOld: "This seller has not logged in for {d} days: they may not send in time (3 days).",
+    buyerRep: "{n} purchase(s) paid", buyerUnpaid: "{n} unpaid", newBuyer: "new buyer",
     rank: "Rank {n}", rankTitle: "Crafting quality: rank {n} of {max}",
     bothFactions: "Both", allMarkets: "All markets", onlyReachable: "Only what I can receive",
     statListings: "item on sale|items on sale", statSellers: "seller|sellers", statMarkets: "realm group|realm groups",
@@ -386,6 +390,21 @@ function actionCell(e) {
     t("needCharacter", { faction: t(e.faction.toLowerCase()), realms: marketName(e.connectedRealmId) })));
 }
 
+const SEEN_WARNING_DAYS = 3;
+
+function seenCell(lastSeen) {
+  const days = Math.floor((Date.now() / 1000 - lastSeen) / 86400);
+  const old = days >= SEEN_WARNING_DAYS;
+  return el("td", { class: old ? "sub seen-old" : "sub", title: old ? t("seenOld", { d: days }) : null }, relative(lastSeen));
+}
+
+function buyerReputation(o) {
+  if (!o.buyerCompleted && !o.buyerUnpaid) return el("div", { class: "sub" }, t("newBuyer"));
+  const parts = [el("span", { class: "rep-good" }, t("buyerRep", { n: o.buyerCompleted }))];
+  if (o.buyerUnpaid) parts.push(" · ", el("span", { class: "rep-bad" }, t("buyerUnpaid", { n: o.buyerUnpaid })));
+  return el("div", { class: "sub" }, parts);
+}
+
 function catalogRow(e) {
   return el("tr", {},
     itemCell(e),
@@ -394,7 +413,7 @@ function catalogRow(e) {
     el("td", {},
       el("div", {}, `${e.seller}-${e.sellerRealm}`, el("span", { class: `faction faction-${e.faction}` }, t(e.faction.toLowerCase()))),
       reputation(e)),
-    el("td", { class: "sub" }, relative(e.lastSeen)),
+    seenCell(e.lastSeen),
     actionCell(e),
   );
 }
@@ -457,7 +476,7 @@ async function loadOrders() {
         el("td", { class: "num" }, String(o.quantity)),
         el("td", { class: "num" }, money(o.price)),
         el("td", {}, t(o.role)),
-        el("td", {}, o.role === "buyer" ? o.seller : o.buyer),
+        el("td", {}, o.role === "buyer" ? o.seller : [o.buyer, buyerReputation(o)]),
         statusCell(o.status, hint),
         el("td", {}, cancel));
     }));

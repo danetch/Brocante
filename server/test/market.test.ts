@@ -151,7 +151,7 @@ describe("Brocante server", () => {
         expect(forSeller.body.orders).toEqual([{
             id: orderId, seller: "Lofo-Ysondre", buyer: "Grokk-Ysondre", key: SWORD_KEY, link: SWORD,
             itemID: 12345, quantity: 1, price: 2_000_000, status: "reserved", role: "seller",
-            shipBy: t.clock.now + 72 * 3600, payBy: null,
+            shipBy: t.clock.now + 72 * 3600, payBy: null, buyerCompleted: 0, buyerUnpaid: 0,
         }]);
         const forBuyer = (await buyer.post("/api/sync", syncBody([]))).body.orders;
         expect(forBuyer).toHaveLength(1);
@@ -218,6 +218,9 @@ describe("Brocante server", () => {
         expect(result.expiredOrders).toBe(1);
         const order = await env.DB.prepare("SELECT status FROM orders WHERE id = ?").bind(second.id).first();
         expect(order).toEqual({ status: "expired" });
+        // The seller may have stopped playing: hidden until the next synchronization.
+        expect((await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries).toHaveLength(0);
+        await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(SWORD_KEY, SWORD, 1, 2_000_000)] }]));
         const back = (await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries;
         expect(back).toHaveLength(1);
         expect(back[0].sellerExpired).toBe(1); // shows in the seller's reputation
@@ -234,6 +237,9 @@ describe("Brocante server", () => {
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(WOOL_KEY, WOOL, 20, 50000, "returned")] }],
             [{ id: 2, type: "order_returned", character: "Lofo-Ysondre", orderId }]));
         expect(await env.DB.prepare("SELECT status FROM orders WHERE id = ?").bind(id).first()).toEqual({ status: "returned" });
+        // The unpaid return counts in the buyer's reputation, visible to sellers.
+        const sold = (await seller.get("/api/orders")).body.orders[0];
+        expect(sold).toMatchObject({ role: "seller", buyerUnpaid: 1, buyerCompleted: 0 });
 
         // Once taken back from the mailbox, the addon lists it as active again.
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(WOOL_KEY, WOOL, 20, 50000)] }]));

@@ -100,6 +100,17 @@ function Orders.ToSend()
 end
 
 function Orders.IsBuyer(order) return IsMe(order.buyer) end
+
+-- " · 3 paid · 1 unpaid" for the seller's panels (empty when the server sent nothing).
+function Orders.BuyerReputation(order)
+    local L = ns.L
+    if order.buyerCompleted == nil and order.buyerUnpaid == nil then return "" end
+    local completed, unpaid = order.buyerCompleted or 0, order.buyerUnpaid or 0
+    if completed == 0 and unpaid == 0 then return " · " .. L.BUYER_NEW end
+    local text = " · |cff40ff40" .. L.BUYER_PAID:format(completed) .. "|r"
+    if unpaid > 0 then text = text .. " · |cffff4040" .. L.BUYER_UNPAID:format(unpaid) .. "|r" end
+    return text
+end
 function Orders.IsSeller(order) return IsMe(order.seller) end
 
 ----------------------------------------------------------------------

@@ -185,7 +185,8 @@ function Mail.RefreshPanel()
         row.order = order
         row.item:SetText(("%s x%d"):format(order.link, order.quantity))
         local test = order.test and (" |cffaaaaaa(" .. ns.L.TEST .. ")|r") or ""
-        row.detail:SetText((ns.L.ORDER_TO .. " · %s%s"):format(order.buyer, GetMoneyString(order.price, true), test))
+        row.detail:SetText((ns.L.ORDER_TO .. " · %s%s%s"):format(order.buyer, GetMoneyString(order.price, true),
+            ns.Orders.BuyerReputation(order), test))
         row:Show()
     end
     for i = #orders + 1, #panelRows do panelRows[i]:Hide() end

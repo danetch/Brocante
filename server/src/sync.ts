@@ -55,6 +55,8 @@ export interface AddonOrder {
     role: "seller" | "buyer";   // from the point of view of the user who synchronizes
     shipBy: number;             // the seller must send it before
     payBy: number | null;       // once sent: the buyer must collect it before
+    buyerCompleted: number;     // buyer's reputation: purchases paid
+    buyerUnpaid: number;        // buyer's reputation: mails that came back unpaid
 }
 
 interface CharacterRow {
@@ -218,6 +220,10 @@ async function applyOrderEvent(env: Env, now: number, event: SyncEvent, characte
 export async function ordersForAddon(env: Env, userId: number): Promise<AddonOrder[]> {
     const rows = await env.DB.prepare(
         `SELECT o.id, o.item_key, o.item_id, o.link, o.quantity, o.price, o.status, o.ship_by, o.pay_by,
+                (SELECT COUNT(*) FROM orders x JOIN characters xb ON xb.id = x.buyer_character_id
+                  WHERE xb.user_id = b.user_id AND x.status = 'completed') AS buyer_completed,
+                (SELECT COUNT(*) FROM orders x JOIN characters xb ON xb.id = x.buyer_character_id
+                  WHERE xb.user_id = b.user_id AND x.status = 'returned') AS buyer_unpaid,
                 s.user_id AS seller_user, s.name AS seller_name, s.realm_name AS seller_realm, b.name AS buyer_name, b.realm_name AS buyer_realm
          FROM orders o
          JOIN characters s ON s.id = o.seller_character_id
@@ -226,7 +232,8 @@ export async function ordersForAddon(env: Env, userId: number): Promise<AddonOrd
          ORDER BY o.id`,
     ).bind(userId, userId).all<{
         id: number; item_key: string; item_id: number | null; link: string; quantity: number; price: number; status: string;
-        ship_by: number; pay_by: number | null; seller_user: number; seller_name: string; seller_realm: string; buyer_name: string; buyer_realm: string;
+        ship_by: number; pay_by: number | null; buyer_completed: number; buyer_unpaid: number;
+        seller_user: number; seller_name: string; seller_realm: string; buyer_name: string; buyer_realm: string;
     }>();
     return rows.results.map((r) => ({
         id: String(r.id),
@@ -241,6 +248,8 @@ export async function ordersForAddon(env: Env, userId: number): Promise<AddonOrd
         role: r.seller_user === userId ? "seller" : "buyer",
         shipBy: r.ship_by,
         payBy: r.pay_by,
+        buyerCompleted: r.buyer_completed,
+        buyerUnpaid: r.buyer_unpaid,
     }));
 }
 

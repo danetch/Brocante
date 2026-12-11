@@ -30,6 +30,8 @@ pub fn t(key: &str) -> &'static str {
         "notif_to_collect_title" => if fr { "Votre commande est expédiée" } else { "Your order has been shipped" },
         "notif_to_collect" => if fr { "{item} ×{qty} envoyé par {seller} : récupérez-le avec {buyer} à la boîte aux lettres (sous {hours} h)." } else { "{item} ×{qty} sent by {seller}: collect it with {buyer} at a mailbox (within {hours} h)." },
         "notif_summary" => if fr { "{send} commande(s) à envoyer, {collect} commande(s) à récupérer. En jeu : /reload." } else { "{send} order(s) to send, {collect} order(s) to collect. In game: /reload." },
+        "notif_soon_title" => if fr { "Commande à récupérer" } else { "Order to collect" },
+        "notif_soon" => if fr { "Plus que {hours} h pour récupérer {item} avec {buyer} : sinon il repart chez le vendeur." } else { "Only {hours} h left to collect {item} with {buyer}: otherwise it goes back to the seller." },
         _ => "?",
     }
 }

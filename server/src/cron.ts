@@ -11,14 +11,15 @@ export interface MaintenanceResult {
 export async function runMaintenance(env: Env, now: number): Promise<MaintenanceResult> {
     const db = env.DB;
 
-    // Orders the seller did not send in time: the listing goes back on sale.
+    // Orders the seller did not send in time. The seller may have stopped playing: the listing
+    // is hidden ("stale") until the seller's next synchronization puts it back on sale.
     const expired = await db.prepare(
         `UPDATE orders SET status = 'expired', expired_at = ?, updated_at = ?
          WHERE status = 'reserved' AND ship_by < ? RETURNING listing_id`,
     ).bind(now, now, now).all<{ listing_id: number }>();
     if (expired.results.length > 0) {
         await db.batch(expired.results.map((r) =>
-            db.prepare("UPDATE listings SET status = 'active', updated_at = ? WHERE id = ? AND status = 'reserved'")
+            db.prepare("UPDATE listings SET status = 'stale', updated_at = ? WHERE id = ? AND status = 'reserved'")
                 .bind(now, r.listing_id)));
     }
 

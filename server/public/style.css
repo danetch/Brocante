@@ -210,6 +210,7 @@ table.items { width: 100%; border-collapse: collapse; background: var(--panel); 
 .sub { color: var(--muted); font-size: 13px; }
 .rep-good { color: var(--green); }
 .rep-bad { color: var(--red); }
+.seen-old { color: var(--orange); cursor: help; }
 
 .money .g { color: #f2c44d; }
 .money .s { color: #c7cdd4; }

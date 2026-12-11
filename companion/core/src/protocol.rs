@@ -51,6 +51,11 @@ pub struct Order {
     pub ship_by: Option<i64>,
     #[serde(rename = "payBy", default)]
     pub pay_by: Option<i64>,
+    /// Buyer's reputation, shown to the seller in the game.
+    #[serde(rename = "buyerCompleted", default)]
+    pub buyer_completed: Option<i64>,
+    #[serde(rename = "buyerUnpaid", default)]
+    pub buyer_unpaid: Option<i64>,
 }
 
 impl Order {
@@ -141,6 +146,12 @@ pub fn data_lua(orders: &[Order], generated_at: i64) -> String {
         out.push_str(&format!("            quantity = {},\n", o.quantity));
         out.push_str(&format!("            price = {},\n", o.price));
         out.push_str(&format!("            status = {},\n", quote(&o.status)));
+        if let Some(n) = o.buyer_completed {
+            out.push_str(&format!("            buyerCompleted = {n},\n"));
+        }
+        if let Some(n) = o.buyer_unpaid {
+            out.push_str(&format!("            buyerUnpaid = {n},\n"));
+        }
         out.push_str("        },\n");
     }
     out.push_str("    },\n}\n");
@@ -196,12 +207,14 @@ BrocanteDB = {
             id: "17".into(), seller: "Lofo-Ysondre".into(), buyer: "Grokk-Ysondre".into(), key: "item:1::".into(),
             link: "|cffa335ee|Hitem:1|h[Épée \"test\"]|h|r".into(), item_id: Some(1), quantity: 1, price: 2_000_000,
             status: "reserved".into(), role: Some("seller".into()), ship_by: Some(1), pay_by: None,
+            buyer_completed: Some(3), buyer_unpaid: Some(1),
         }];
         let text = data_lua(&orders, 1_800_000_000);
         let vars = parse_saved_variables(&text).unwrap();
         assert_eq!(vars["BrocanteData"]["version"], json!(1));
         assert_eq!(vars["BrocanteData"]["orders"][0]["link"], json!(orders[0].link));
         assert_eq!(vars["BrocanteData"]["orders"][0]["price"], json!(2_000_000));
+        assert_eq!(vars["BrocanteData"]["orders"][0]["buyerUnpaid"], json!(1));
         let empty = parse_saved_variables(&data_lua(&[], 0)).unwrap();
         assert_eq!(empty["BrocanteData"]["orders"], json!({}));
     }

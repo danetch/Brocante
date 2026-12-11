@@ -23,6 +23,9 @@ pub struct SyncState {
     pub uploaded_mtimes: BTreeMap<String, u64>,
     /// Orders last written to Data.lua.
     pub written_orders: Option<Vec<Order>>,
+    /// Purchases already reminded as about to come back unpaid.
+    #[serde(default)]
+    pub reminded: std::collections::BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
@@ -35,6 +38,8 @@ pub struct Report {
     pub new_to_send: Vec<Order>,
     /// The player's purchases that the seller has just mailed.
     pub new_to_collect: Vec<Order>,
+    /// Purchases in the mail that will go back to the seller within a day if not collected.
+    pub collect_soon: Vec<Order>,
     /// Problems that did not stop the pass (e.g. a file being written by the game).
     pub warnings: Vec<String>,
 }
@@ -53,6 +58,8 @@ const DATA_TOC: &str = "## Interface: 120107\n## Title: Brocante (data)\n\
 ## Notes: Data written by the Brocante companion app. Do not edit by hand.\n\
 ## Notes-frFR: Données écrites par l'app compagnon Brocante. Ne pas modifier à la main.\n\
 ## Author: danetch\n\nData.lua\n";
+
+const REMIND_BEFORE_SECS: i64 = 24 * 3600;
 
 fn mtime_ms(path: &Path) -> Option<u64> {
     let modified = std::fs::metadata(path).ok()?.modified().ok()?;
@@ -124,6 +131,20 @@ pub async fn sync_once(
         }
     };
     report.orders = orders.len();
+    // Purchases about to go back unpaid: one reminder each, a day before.
+    let now = now_secs();
+    for order in &orders {
+        if order.is_buyer() && order.status == "sent" && !state.reminded.contains(&order.id) {
+            if let Some(pay_by) = order.pay_by {
+                if pay_by > now && pay_by - now <= REMIND_BEFORE_SECS {
+                    state.reminded.insert(order.id.clone());
+                    report.collect_soon.push(order.clone());
+                }
+            }
+        }
+    }
+    state.reminded.retain(|id| orders.iter().any(|o| &o.id == id));
+
     // What changed for the player since the last pass (nothing to announce on the very first one).
     if let Some(previous) = &state.written_orders {
         let before = |id: &str| previous.iter().find(|o| o.id == id);

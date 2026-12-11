@@ -229,6 +229,16 @@ fn notify_changes(app: &AppHandle, report: &engine::Report) {
                 .replace("{hours}", &hours.to_string()),
         ));
     }
+    for o in &report.collect_soon {
+        let hours = o.pay_by.map(|p| ((p - now_secs()).max(0) + 1799) / 3600).unwrap_or(24);
+        messages.push((
+            t("notif_soon_title").to_string(),
+            t("notif_soon")
+                .replace("{item}", &item_name(&o.link))
+                .replace("{buyer}", character_name(&o.buyer))
+                .replace("{hours}", &hours.to_string()),
+        ));
+    }
     // Several changes at once: one summary rather than a burst of notifications.
     if messages.len() > 3 {
         messages = vec![(

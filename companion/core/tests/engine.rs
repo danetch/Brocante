@@ -161,6 +161,21 @@ async fn reports_new_orders_and_shipped_purchases() {
     assert_eq!(report.new_to_collect.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), vec!["2"]);
 }
 
+#[tokio::test]
+async fn reminds_once_before_a_purchase_goes_back() {
+    let (_tmp, wow) = game_dir(SAVED);
+    let soon = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64 + 3 * 3600;
+    let (url, _) = fake_server(200, json!({ "lastEventId": 0, "unknownCharacters": [], "orders": [
+        { "id": "7", "seller": "S-Ysondre", "buyer": "Lofo-Ysondre", "key": "k", "link": "l", "itemID": 1,
+          "quantity": 1, "price": 1, "status": "sent", "role": "buyer", "shipBy": 1, "payBy": soon }] })).await;
+    let mut state = SyncState::default();
+    let api = Api::new(&url);
+    let first = sync_once(&api, "t", Some(&wow), &mut state, false).await.unwrap();
+    assert_eq!(first.collect_soon.len(), 1);
+    let second = sync_once(&api, "t", Some(&wow), &mut state, false).await.unwrap();
+    assert!(second.collect_soon.is_empty());
+}
+
 /// Reads a real saved-variables file when BROCANTE_REAL_SV points to one (not in the repository).
 #[test]
 fn reads_a_real_saved_variables_file() {
