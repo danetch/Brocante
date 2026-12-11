@@ -10,8 +10,10 @@ const TEXTS = {
     step1Title: "Le vendeur met en vente dans le jeu", step1: "avec l'addon Brocante ; l'app compagnon publie ses annonces ici.",
     step2Title: "L'acheteur commande ici", step2: "avec un personnage sur le royaume et la faction du vendeur : un reroll suffit, sa banque de bataillon fera le reste.",
     step3Title: "Échange par courrier", step3: "le vendeur envoie l'objet contre remboursement, l'addon de l'acheteur vérifie avant de payer.",
+    rank: "Rang {n}", rankTitle: "Qualité d'artisanat : rang {n} sur {max}",
     bothFactions: "Toutes", allMarkets: "Tous les marchés", onlyReachable: "Seulement ce que je peux recevoir",
-    statListings: "objets en vente", statSellers: "vendeurs", statMarkets: "groupes de royaumes", statSales: "ventes conclues",
+    statListings: "objet en vente|objets en vente", statSellers: "vendeur|vendeurs", statMarkets: "groupe de royaumes|groupes de royaumes",
+    statSales: "vente conclue|ventes conclues",
     statGold: "or échangé",
     needCharacter: "Il vous faut un personnage {faction} sur {realms}.",
     loginToOrder: "Se connecter pour commander",
@@ -56,8 +58,10 @@ const TEXTS = {
     step1Title: "The seller lists items in the game", step1: "with the Brocante addon; the companion app publishes the listings here.",
     step2Title: "The buyer orders here", step2: "with a character on the seller's realm and faction: an alt is enough, the warband bank does the rest.",
     step3Title: "Exchange by mail", step3: "the seller sends the item cash on delivery, the buyer's addon checks it before paying.",
+    rank: "Rank {n}", rankTitle: "Crafting quality: rank {n} of {max}",
     bothFactions: "Both", allMarkets: "All markets", onlyReachable: "Only what I can receive",
-    statListings: "items on sale", statSellers: "sellers", statMarkets: "realm groups", statSales: "completed sales",
+    statListings: "item on sale|items on sale", statSellers: "seller|sellers", statMarkets: "realm group|realm groups",
+    statSales: "completed sale|completed sales",
     statGold: "gold exchanged",
     needCharacter: "You need a {faction} character on {realms}.",
     loginToOrder: "Log in to order",
@@ -190,12 +194,21 @@ function wowheadUrl(itemKey, itemId) {
   return `${base}item=${id}${bonus.length ? `?bonus=${bonus.join(":")}` : ""}`;
 }
 
+// Crafting quality badge: bronze / silver / gold for 3 ranks, silver / gold for 2.
+function rankBadge(quality) {
+  if (!quality) return null;
+  const metal = quality.ranks === 2 ? ["silver", "gold"][quality.rank - 1] : ["bronze", "silver", "gold"][quality.rank - 1];
+  return el("span", { class: `rank rank-${metal ?? "gold"}`, title: t("rankTitle", { n: quality.rank, max: quality.ranks }) },
+    el("span", { class: "pips" }, "◆".repeat(quality.rank)), el("span", {}, t("rank", { n: quality.rank })));
+}
+
 function itemCell(entry) {
   return el("td", {},
     el("a", {
       class: "item-name", href: wowheadUrl(entry.itemKey, entry.itemId), target: "_blank", rel: "noopener",
       style: `color:${itemColor(entry.link)}`,
-    }, entry.name));
+    }, entry.name),
+    rankBadge(entry.quality));
 }
 
 function relative(ts) {
@@ -221,11 +234,13 @@ function refreshTooltips() {
 async function loadStats() {
   try {
     const st = await api("/api/stats");
+    const plural = new Intl.PluralRules(LANG);
+    const label = (key, n) => t(key).split("|")[plural.select(n) === "one" ? 0 : 1];
     const items = [
-      [st.listings.toLocaleString(LANG), t("statListings")],
-      [st.sellers.toLocaleString(LANG), t("statSellers")],
-      [st.markets.toLocaleString(LANG), t("statMarkets")],
-      [st.sales.toLocaleString(LANG), t("statSales")],
+      [st.listings.toLocaleString(LANG), label("statListings", st.listings)],
+      [st.sellers.toLocaleString(LANG), label("statSellers", st.sellers)],
+      [st.markets.toLocaleString(LANG), label("statMarkets", st.markets)],
+      [st.sales.toLocaleString(LANG), label("statSales", st.sales)],
       [`${Math.floor(st.gold / 10000).toLocaleString(LANG)} ${t("gold")}`, t("statGold")],
     ];
     $("#stats").replaceChildren(...items.map(([value, label]) => el("div", {}, el("dd", {}, value), el("dt", {}, label))));
@@ -394,7 +409,7 @@ function confirmOrder(entry) {
   select.replaceChildren(...chars.map((c) => el("option", { value: c.id }, `${c.name}-${c.realm}${c.level ? ` (${c.level})` : ""}`)));
   if (chars.some((c) => c.id === saved)) select.value = saved;
   $("#confirm-item").replaceChildren(
-    el("span", { style: `color:${itemColor(entry.link)};font-weight:600` }, entry.name), ` × ${entry.quantity}`);
+    el("span", { style: `color:${itemColor(entry.link)};font-weight:600` }, entry.name), rankBadge(entry.quality), ` × ${entry.quantity}`);
   $("#confirm-text").textContent = t("confirmText", { seller: `${entry.seller}-${entry.sellerRealm}`, price: moneyText(entry.price) });
   $("#confirm-error").textContent = "";
   $("#confirm").showModal();

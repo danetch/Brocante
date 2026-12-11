@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { runMaintenance } from "../src/cron";
-import { normalize } from "../src/util";
+import { normalize, qualityRank } from "../src/util";
 import { SWORD, SWORD_KEY, WOOL, WOOL_KEY, createTestApp } from "./helpers";
 
 const SELLER = {
@@ -46,6 +46,12 @@ describe("Brocante server", () => {
     it("normalizes realm names the same way for the addon and the API", () => {
         expect(normalize("CultedelaRivenoire")).toBe(normalize("Culte de la Rivenoire"));
         expect(normalize("MarécagesdeZangar")).toBe(normalize("marecages-de-zangar"));
+    });
+
+    it("reads the crafting quality of reagents", () => {
+        expect(qualityRank("|cff…|Hitem:1|h[Minerai |A:Professions-ChatIcon-Quality-12-Tier2:17:15::1|a]|h|r")).toEqual({ rank: 2, ranks: 2 });
+        expect(qualityRank("|cff…|Hitem:1|h[Lin |A:Professions-ChatIcon-Quality-Tier3:17:15::1|a]|h|r")).toEqual({ rank: 3, ranks: 3 });
+        expect(qualityRank(WOOL)).toBeNull();
     });
 
     it("logs in with Battle.net and stores characters with their connected realm", async () => {

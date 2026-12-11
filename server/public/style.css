@@ -191,6 +191,22 @@ table.items { width: 100%; border-collapse: collapse; background: var(--panel); 
 .items .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .items td:last-child { text-align: right; }
 .item-name { font-weight: 600; text-decoration: none; }
+.rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 1px 7px 1px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.rank .pips { font-size: 10px; letter-spacing: -1px; }
+.rank-bronze { color: #e0a06a; background: rgba(192, 126, 69, .18); }
+.rank-silver { color: #dde3ea; background: rgba(200, 208, 216, .15); }
+.rank-gold { color: #f6cf5c; background: rgba(242, 196, 77, .17); }
 .sub { color: var(--muted); font-size: 13px; }
 .rep-good { color: var(--green); }
 .rep-bad { color: var(--red); }

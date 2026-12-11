@@ -1,7 +1,7 @@
 // Catalog, orders and the user's own data.
 
 import type { Deps, Env } from "./env";
-import { DAY, HOUR, HttpError, normalize } from "./util";
+import { DAY, HOUR, HttpError, normalize, qualityRank } from "./util";
 
 export const SHIP_DELAY = 72 * HOUR;     // the seller has 3 days to send an order
 export const STALE_AFTER = 14 * DAY;     // listings not synchronized for 2 weeks are hidden
@@ -50,6 +50,7 @@ export interface CatalogEntry {
     lastSeen: number;
     sellerCompleted: number;   // orders completed as a seller
     sellerExpired: number;     // orders the seller never sent
+    quality: { rank: number; ranks: number } | null;  // crafting quality of reagents
 }
 
 // Active listings, on every market or filtered by market and faction. Anyone can buy from any
@@ -95,7 +96,7 @@ export async function catalog(env: Env, deps: Deps, q: CatalogQuery): Promise<Ca
     return rows.results.map((r) => ({
         id: r.id, itemId: r.item_id, itemKey: r.item_key, link: r.link, name: r.name, quantity: r.quantity, price: r.price,
         seller: r.seller, sellerRealm: r.realm_name, connectedRealmId: r.connected_realm_id, faction: r.faction,
-        lastSeen: r.last_seen, sellerCompleted: r.completed, sellerExpired: r.expired,
+        lastSeen: r.last_seen, sellerCompleted: r.completed, sellerExpired: r.expired, quality: qualityRank(r.link),
     }));
 }
 
@@ -227,6 +228,7 @@ export interface MyOrder {
     shipBy: number;
     payBy: number | null;
     mismatch: string | null;
+    quality: { rank: number; ranks: number } | null;
 }
 
 export async function myOrders(env: Env, userId: number): Promise<MyOrder[]> {
@@ -244,7 +246,7 @@ export async function myOrders(env: Env, userId: number): Promise<MyOrder[]> {
     return rows.results.map((r) => ({
         id: r.id, role: r.seller_user === userId ? "seller" : "buyer", itemId: r.item_id, itemKey: r.item_key, link: r.link, name: r.name, quantity: r.quantity,
         price: r.price, status: r.status, seller: r.seller, buyer: r.buyer, createdAt: r.created_at, shipBy: r.ship_by,
-        payBy: r.pay_by, mismatch: r.mismatch,
+        payBy: r.pay_by, mismatch: r.mismatch, quality: qualityRank(r.link),
     }));
 }
 
@@ -294,6 +296,7 @@ export interface MyListing {
     price: number;
     status: string;
     lastSeen: number;
+    quality: { rank: number; ranks: number } | null;
 }
 
 export async function myListings(env: Env, userId: number): Promise<MyListing[]> {
@@ -309,6 +312,6 @@ export async function myListings(env: Env, userId: number): Promise<MyListing[]>
     }>();
     return rows.results.map((r) => ({
         id: r.id, character: r.character, itemId: r.item_id, itemKey: r.item_key, link: r.link, name: r.name,
-        quantity: r.quantity, price: r.price, status: r.status, lastSeen: r.last_seen,
+        quantity: r.quantity, price: r.price, status: r.status, lastSeen: r.last_seen, quality: qualityRank(r.link),
     }));
 }

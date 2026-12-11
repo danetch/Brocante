@@ -35,6 +35,15 @@ export function nameFromLink(link: string): string {
     return m ? m[1].replace(/\|A[^|]*\|a/g, "").trim() : "?";
 }
 
+// Crafting quality shown in the link as an atlas icon:
+//   "|A:Professions-ChatIcon-Quality-Tier2:...|a"      (3 ranks, The War Within)
+//   "|A:Professions-ChatIcon-Quality-12-Tier1:...|a"   (2 ranks, Midnight)
+export function qualityRank(link: string): { rank: number; ranks: number } | null {
+    const m = /Professions-ChatIcon-Quality-(?:(\d+)-)?Tier(\d)/.exec(link);
+    if (!m) return null;
+    return { rank: Number(m[2]), ranks: m[1] === "12" ? 2 : 3 };
+}
+
 export function randomToken(bytes = 32): string {
     const data = crypto.getRandomValues(new Uint8Array(bytes));
     return btoa(String.fromCharCode(...data)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
