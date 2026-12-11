@@ -15,6 +15,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use text::t;
 
@@ -33,11 +34,18 @@ const BACKGROUND_FLAG: &str = "--background";
 struct Config {
     server_url: String,
     wow_dir: Option<PathBuf>,
+    /// Windows notifications for new orders and shipped purchases.
+    #[serde(default = "yes")]
+    notifications: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { server_url: DEFAULT_SERVER.to_string(), wow_dir: None }
+        Config { server_url: DEFAULT_SERVER.to_string(), wow_dir: None, notifications: true }
     }
 }
 
@@ -58,6 +66,7 @@ struct Status {
     orders: usize,
     unknown_characters: Vec<String>,
     autostart: bool,
+    notifications: bool,
 }
 
 struct Inner {
@@ -142,6 +151,7 @@ impl Shared {
             orders: inner.orders,
             unknown_characters: inner.unknown_characters.clone(),
             autostart: app.autolaunch().is_enabled().unwrap_or(false),
+            notifications: inner.config.notifications,
         }
     }
 }
@@ -171,6 +181,65 @@ fn status_line(s: &Status) -> String {
         t("status_syncing").to_string()
     } else {
         t("status_ok").replace("{orders}", &s.orders.to_string())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Windows notifications: the game only reads new orders at login or /reload,
+// so the player is told outside the game.
+// ---------------------------------------------------------------------------
+fn item_name(link: &str) -> String {
+    let name = link.split("|h[").nth(1).and_then(|s| s.split("]|h").next()).unwrap_or("?");
+    // Remove embedded icons such as the crafting-quality atlas ("|A:...|a").
+    let mut out = String::new();
+    let mut rest = name;
+    while let Some(start) = rest.find("|A:") {
+        out.push_str(&rest[..start]);
+        rest = rest[start..].find("|a").map(|end| &rest[start + end + 2..]).unwrap_or("");
+    }
+    out.push_str(rest);
+    out.trim().to_string()
+}
+
+fn character_name(key: &str) -> &str {
+    key.split('-').next().unwrap_or(key)
+}
+
+fn notify_changes(app: &AppHandle, report: &engine::Report) {
+    let mut messages: Vec<(String, String)> = Vec::new();
+    for o in &report.new_to_send {
+        messages.push((
+            t("notif_to_send_title").to_string(),
+            t("notif_to_send")
+                .replace("{item}", &item_name(&o.link))
+                .replace("{qty}", &o.quantity.to_string())
+                .replace("{buyer}", character_name(&o.buyer))
+                .replace("{seller}", character_name(&o.seller)),
+        ));
+    }
+    for o in &report.new_to_collect {
+        let hours = o.pay_by.map(|p| ((p - now_secs()).max(0) + 1799) / 3600).unwrap_or(48);
+        messages.push((
+            t("notif_to_collect_title").to_string(),
+            t("notif_to_collect")
+                .replace("{item}", &item_name(&o.link))
+                .replace("{qty}", &o.quantity.to_string())
+                .replace("{seller}", character_name(&o.seller))
+                .replace("{buyer}", character_name(&o.buyer))
+                .replace("{hours}", &hours.to_string()),
+        ));
+    }
+    // Several changes at once: one summary rather than a burst of notifications.
+    if messages.len() > 3 {
+        messages = vec![(
+            "Brocante".to_string(),
+            t("notif_summary")
+                .replace("{send}", &report.new_to_send.len().to_string())
+                .replace("{collect}", &report.new_to_collect.len().to_string()),
+        )];
+    }
+    for (title, body) in messages {
+        let _ = app.notification().builder().title(title).body(body).show();
     }
 }
 
@@ -208,6 +277,9 @@ async fn worker(app: AppHandle, shared: Arc<Shared>) {
             inner.syncing = false;
             match result {
                 Ok(report) => {
+                    if inner.config.notifications {
+                        notify_changes(&app, &report);
+                    }
                     inner.last_sync = Some(now_secs());
                     inner.orders = report.orders;
                     inner.unknown_characters = report.unknown_characters;
@@ -324,6 +396,16 @@ fn set_autostart(app: AppHandle, shared: SharedState, enabled: bool) -> Status {
 }
 
 #[tauri::command]
+fn set_notifications(app: AppHandle, shared: SharedState, enabled: bool) -> Status {
+    {
+        let mut inner = shared.inner.lock().unwrap();
+        inner.config.notifications = enabled;
+        shared.save_config(&inner.config);
+    }
+    shared.status(&app)
+}
+
+#[tauri::command]
 fn open_site(app: AppHandle, shared: SharedState) {
     let url = shared.inner.lock().unwrap().config.server_url.clone();
     let _ = app.opener().open_url(url, None::<&str>);
@@ -411,8 +493,9 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![BACKGROUND_FLAG])))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
-            get_status, set_wow_dir, set_server_url, login, logout, sync_now, set_autostart, open_site
+            get_status, set_wow_dir, set_server_url, login, logout, sync_now, set_autostart, set_notifications, open_site
         ])
         .on_window_event(|window, event| {
             // Closing the window keeps the app running in the notification area.
@@ -492,4 +575,15 @@ pub fn run() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::item_name;
+
+    #[test]
+    fn item_names_without_icons() {
+        assert_eq!(item_name("|cff0070dd|Hitem:1|h[Lys de mana |A:Professions-ChatIcon-Quality-12-Tier1:17:15::1|a]|h|r"), "Lys de mana");
+        assert_eq!(item_name("|cff0070dd|Hitem:1|h[Épée]|h|r"), "Épée");
+    }
 }

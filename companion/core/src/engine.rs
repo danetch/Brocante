@@ -31,6 +31,10 @@ pub struct Report {
     pub orders: usize,
     pub unknown_characters: Vec<String>,
     pub wrote_data: bool,
+    /// Orders that appeared since the previous pass, to send (the player is the seller).
+    pub new_to_send: Vec<Order>,
+    /// The player's purchases that the seller has just mailed.
+    pub new_to_collect: Vec<Order>,
     /// Problems that did not stop the pass (e.g. a file being written by the game).
     pub warnings: Vec<String>,
 }
@@ -120,6 +124,19 @@ pub async fn sync_once(
         }
     };
     report.orders = orders.len();
+    // What changed for the player since the last pass (nothing to announce on the very first one).
+    if let Some(previous) = &state.written_orders {
+        let before = |id: &str| previous.iter().find(|o| o.id == id);
+        for order in &orders {
+            let old = before(&order.id);
+            if order.is_seller() && order.status == "reserved" && old.is_none() {
+                report.new_to_send.push(order.clone());
+            }
+            if order.is_buyer() && order.status == "sent" && old.is_none_or(|o| o.status != "sent") {
+                report.new_to_collect.push(order.clone());
+            }
+        }
+    }
 
     let dir = wow::data_addon_dir(&retail);
     let data_file = dir.join("Data.lua");

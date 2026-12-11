@@ -44,6 +44,22 @@ pub struct Order {
     pub quantity: i64,
     pub price: i64,
     pub status: String,
+    /// "seller" or "buyer", from the point of view of the logged-in player.
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(rename = "shipBy", default)]
+    pub ship_by: Option<i64>,
+    #[serde(rename = "payBy", default)]
+    pub pay_by: Option<i64>,
+}
+
+impl Order {
+    pub fn is_seller(&self) -> bool {
+        self.role.as_deref() == Some("seller")
+    }
+    pub fn is_buyer(&self) -> bool {
+        self.role.as_deref() == Some("buyer")
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -179,7 +195,7 @@ BrocanteDB = {
         let orders = vec![Order {
             id: "17".into(), seller: "Lofo-Ysondre".into(), buyer: "Grokk-Ysondre".into(), key: "item:1::".into(),
             link: "|cffa335ee|Hitem:1|h[Épée \"test\"]|h|r".into(), item_id: Some(1), quantity: 1, price: 2_000_000,
-            status: "reserved".into(),
+            status: "reserved".into(), role: Some("seller".into()), ship_by: Some(1), pay_by: None,
         }];
         let text = data_lua(&orders, 1_800_000_000);
         let vars = parse_saved_variables(&text).unwrap();

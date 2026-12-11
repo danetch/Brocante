@@ -72,7 +72,7 @@ BrocanteDB = {
 fn reply(last_event_id: i64) -> Value {
     json!({ "lastEventId": last_event_id, "unknownCharacters": [], "orders": [{
         "id": "17", "seller": "Lofo-Ysondre", "buyer": "Grokk-Ysondre", "key": "item:1::", "link": "|Hitem:1|h[A]|h",
-        "itemID": 1, "quantity": 2, "price": 30000, "status": "reserved" }] })
+        "itemID": 1, "quantity": 2, "price": 30000, "status": "reserved", "role": "seller", "shipBy": 100 }] })
 }
 
 #[tokio::test]
@@ -133,6 +133,32 @@ async fn skips_a_half_written_file() {
     assert!(report.uploaded_accounts.is_empty());
     assert_eq!(report.warnings.len(), 1);
     assert_eq!(bodies.lock().unwrap()[0]["characters"], json!([])); // orders still fetched
+}
+
+#[tokio::test]
+async fn reports_new_orders_and_shipped_purchases() {
+    let (_tmp, wow) = game_dir(SAVED);
+    let mut state = SyncState::default();
+    // First pass: baseline, nothing announced.
+    let (url, _) = fake_server(200, json!({ "lastEventId": 0, "unknownCharacters": [], "orders": [
+        { "id": "1", "seller": "Lofo-Ysondre", "buyer": "G-Ysondre", "key": "k", "link": "l", "itemID": 1,
+          "quantity": 1, "price": 1, "status": "reserved", "role": "seller", "shipBy": 1 },
+        { "id": "2", "seller": "S-Ysondre", "buyer": "Lofo-Ysondre", "key": "k", "link": "l", "itemID": 1,
+          "quantity": 1, "price": 1, "status": "reserved", "role": "buyer", "shipBy": 1 }] })).await;
+    let report = sync_once(&Api::new(&url), "t", Some(&wow), &mut state, false).await.unwrap();
+    assert!(report.new_to_send.is_empty() && report.new_to_collect.is_empty());
+
+    // Then: a new order to send, and the purchase has been mailed.
+    let (url, _) = fake_server(200, json!({ "lastEventId": 0, "unknownCharacters": [], "orders": [
+        { "id": "1", "seller": "Lofo-Ysondre", "buyer": "G-Ysondre", "key": "k", "link": "l", "itemID": 1,
+          "quantity": 1, "price": 1, "status": "reserved", "role": "seller", "shipBy": 1 },
+        { "id": "2", "seller": "S-Ysondre", "buyer": "Lofo-Ysondre", "key": "k", "link": "l", "itemID": 1,
+          "quantity": 1, "price": 1, "status": "sent", "role": "buyer", "shipBy": 1, "payBy": 9 },
+        { "id": "3", "seller": "Lofo-Ysondre", "buyer": "H-Ysondre", "key": "k", "link": "l", "itemID": 1,
+          "quantity": 1, "price": 1, "status": "reserved", "role": "seller", "shipBy": 1 }] })).await;
+    let report = sync_once(&Api::new(&url), "t", Some(&wow), &mut state, false).await.unwrap();
+    assert_eq!(report.new_to_send.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), vec!["3"]);
+    assert_eq!(report.new_to_collect.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), vec!["2"]);
 }
 
 /// Reads a real saved-variables file when BROCANTE_REAL_SV points to one (not in the repository).

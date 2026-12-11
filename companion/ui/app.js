@@ -26,6 +26,7 @@ const TEXTS = {
     lastSync: "Dernière synchronisation : {time} · {orders} commande(s) en cours",
     unknown: "Personnages inconnus de votre compte Battle.net : {list}. Reconnectez-vous s'ils sont nouveaux.",
     autostart: "Lancer Brocante au démarrage de Windows",
+    notifications: "Me prévenir des nouvelles commandes et des envois (notifications Windows)",
     background: "Brocante reste dans la zone de notification (près de l'horloge) : fermer cette fenêtre ne l'arrête pas.",
     advanced: "Avancé",
     save: "Enregistrer",
@@ -55,6 +56,7 @@ const TEXTS = {
     lastSync: "Last synchronization: {time} · {orders} order(s) in progress",
     unknown: "Characters unknown to your Battle.net account: {list}. Log in again if they are new.",
     autostart: "Start Brocante with Windows",
+    notifications: "Tell me about new orders and shipments (Windows notifications)",
     background: "Brocante stays in the notification area (next to the clock): closing this window does not stop it.",
     advanced: "Advanced",
     save: "Save",
@@ -94,6 +96,7 @@ function render(s) {
   $("unknown").textContent = s.unknownCharacters.length ? tr("unknown", { list: s.unknownCharacters.join(", ") }) : "";
 
   $("autostart").checked = s.autostart;
+  $("notifications").checked = s.notifications;
   if (document.activeElement !== $("server-url")) $("server-url").value = s.serverUrl;
 
   const ready = s.loggedIn && s.wowDirValid && s.addonInstalled;
@@ -125,6 +128,7 @@ $("logout").addEventListener("click", () => call("logout"));
 $("sync-now").addEventListener("click", () => invoke("sync_now"));
 $("open-site").addEventListener("click", () => invoke("open_site"));
 $("autostart").addEventListener("change", (e) => call("set_autostart", { enabled: e.target.checked }));
+$("notifications").addEventListener("change", (e) => call("set_notifications", { enabled: e.target.checked }));
 $("pick-dir").addEventListener("click", async () => {
   const path = await open({ directory: true, title: tr("pickTitle") });
   if (path) call("set_wow_dir", { path });

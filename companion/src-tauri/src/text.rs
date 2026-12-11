@@ -25,6 +25,11 @@ pub fn t(key: &str) -> &'static str {
         "error_session_expired" => if fr { "Session expirée : reconnectez-vous." } else { "Session expired: please log in again." },
         "error_not_wow" => if fr { "Ce dossier ne contient pas World of Warcraft (_retail_)." } else { "This folder does not contain World of Warcraft (_retail_)." },
         "error_bad_url" => if fr { "Adresse de serveur invalide (https:// attendu)." } else { "Invalid server address (https:// expected)." },
+        "notif_to_send_title" => if fr { "Nouvelle commande Brocante" } else { "New Brocante order" },
+        "notif_to_send" => if fr { "{item} ×{qty} pour {buyer}, à envoyer depuis {seller}. En jeu : /reload pour la voir." } else { "{item} ×{qty} for {buyer}, to send from {seller}. In game: /reload to see it." },
+        "notif_to_collect_title" => if fr { "Votre commande est expédiée" } else { "Your order has been shipped" },
+        "notif_to_collect" => if fr { "{item} ×{qty} envoyé par {seller} : récupérez-le avec {buyer} à la boîte aux lettres (sous {hours} h)." } else { "{item} ×{qty} sent by {seller}: collect it with {buyer} at a mailbox (within {hours} h)." },
+        "notif_summary" => if fr { "{send} commande(s) à envoyer, {collect} commande(s) à récupérer. En jeu : /reload." } else { "{send} order(s) to send, {collect} order(s) to collect. In game: /reload." },
         _ => "?",
     }
 }

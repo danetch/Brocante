@@ -150,9 +150,12 @@ describe("Brocante server", () => {
         const orderId = String(placed.body.id);
         expect(forSeller.body.orders).toEqual([{
             id: orderId, seller: "Lofo-Ysondre", buyer: "Grokk-Ysondre", key: SWORD_KEY, link: SWORD,
-            itemID: 12345, quantity: 1, price: 2_000_000, status: "reserved",
+            itemID: 12345, quantity: 1, price: 2_000_000, status: "reserved", role: "seller",
+            shipBy: t.clock.now + 72 * 3600, payBy: null,
         }]);
-        expect((await buyer.post("/api/sync", syncBody([]))).body.orders).toHaveLength(1);
+        const forBuyer = (await buyer.post("/api/sync", syncBody([]))).body.orders;
+        expect(forBuyer).toHaveLength(1);
+        expect(forBuyer[0].role).toBe("buyer");
 
         // Seller sends the mail.
         t.clock.now += 3600;

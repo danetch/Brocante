@@ -52,6 +52,9 @@ export interface AddonOrder {
     quantity: number;
     price: number;
     status: string;
+    role: "seller" | "buyer";   // from the point of view of the user who synchronizes
+    shipBy: number;             // the seller must send it before
+    payBy: number | null;       // once sent: the buyer must collect it before
 }
 
 interface CharacterRow {
@@ -214,8 +217,8 @@ async function applyOrderEvent(env: Env, now: number, event: SyncEvent, characte
 // Orders involving the user's characters that the addon must handle.
 export async function ordersForAddon(env: Env, userId: number): Promise<AddonOrder[]> {
     const rows = await env.DB.prepare(
-        `SELECT o.id, o.item_key, o.item_id, o.link, o.quantity, o.price, o.status,
-                s.name AS seller_name, s.realm_name AS seller_realm, b.name AS buyer_name, b.realm_name AS buyer_realm
+        `SELECT o.id, o.item_key, o.item_id, o.link, o.quantity, o.price, o.status, o.ship_by, o.pay_by,
+                s.user_id AS seller_user, s.name AS seller_name, s.realm_name AS seller_realm, b.name AS buyer_name, b.realm_name AS buyer_realm
          FROM orders o
          JOIN characters s ON s.id = o.seller_character_id
          JOIN characters b ON b.id = o.buyer_character_id
@@ -223,7 +226,7 @@ export async function ordersForAddon(env: Env, userId: number): Promise<AddonOrd
          ORDER BY o.id`,
     ).bind(userId, userId).all<{
         id: number; item_key: string; item_id: number | null; link: string; quantity: number; price: number; status: string;
-        seller_name: string; seller_realm: string; buyer_name: string; buyer_realm: string;
+        ship_by: number; pay_by: number | null; seller_user: number; seller_name: string; seller_realm: string; buyer_name: string; buyer_realm: string;
     }>();
     return rows.results.map((r) => ({
         id: String(r.id),
@@ -235,6 +238,9 @@ export async function ordersForAddon(env: Env, userId: number): Promise<AddonOrd
         quantity: r.quantity,
         price: r.price,
         status: r.status,
+        role: r.seller_user === userId ? "seller" : "buyer",
+        shipBy: r.ship_by,
+        payBy: r.pay_by,
     }));
 }
 

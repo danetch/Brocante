@@ -75,6 +75,7 @@ input[type="url"] {
 }
 
 .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.check + .check { margin-top: 8px; }
 .note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .note:empty, .error:empty { display: none; }
 .error { margin: 6px 0 0; color: var(--red); }
