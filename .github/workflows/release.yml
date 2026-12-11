@@ -1,0 +1,76 @@
+name: Release
+
+# Publishes a GitHub release when a tag such as v0.1.0-beta1 is pushed.
+# The release carries the Windows installer of the app and a zip of the addon.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: companion
+    env:
+      BROCANTE_SERVER: ${{ vars.BROCANTE_SERVER }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: companion
+      - run: npm ci
+      - run: npx tauri build
+
+      - name: Collect files
+        shell: pwsh
+        working-directory: .
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          New-Item -ItemType Directory -Force dist/addon | Out-Null
+          Copy-Item -Recurse addon/Brocante dist/addon/Brocante
+          Copy-Item -Recurse addon-data/Brocante_Data dist/addon/Brocante_Data
+          Get-ChildItem dist/addon -Recurse -Filter *.toc | ForEach-Object {
+            (Get-Content $_.FullName) -replace '@project-version@', $version | Set-Content $_.FullName
+          }
+          Compress-Archive -Path dist/addon/Brocante, dist/addon/Brocante_Data -DestinationPath dist/Brocante-addon-$version.zip
+          Copy-Item companion/target/release/bundle/nsis/*.exe dist/
+          Get-ChildItem dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            dist/*.exe
+            dist/*.zip
+          body: |
+            ## Installation (bêta)
+
+            1. Téléchargez **`Brocante_…_x64-setup.exe`** ci-dessous et lancez-le.
+               L'installateur n'est pas encore signé : si Windows affiche « Windows a protégé votre ordinateur »,
+               cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
+            2. Téléchargez **`Brocante-addon-….zip`** et décompressez-le dans
+               `World of Warcraft\_retail_\Interface\AddOns` (vous devez obtenir les dossiers `Brocante` et `Brocante_Data`).
+            3. Ouvrez l'app (icône près de l'horloge), connectez-vous avec Battle.net.
+            4. En jeu : `/broc` pour ouvrir Brocante. Le site : https://brocante.danetcherry.workers.dev
+
+            Bientôt, l'app installera et mettra à jour l'addon elle-même.
+
+            ---
+
+            ## Install (beta)
+
+            1. Download **`Brocante_…_x64-setup.exe`** below and run it. The installer is not signed yet:
+               if Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
+            2. Download **`Brocante-addon-….zip`** and extract it into `World of Warcraft\_retail_\Interface\AddOns`.
+            3. Open the app (icon near the clock) and sign in with Battle.net.
+            4. In game: `/broc`. Website: https://brocante.danetcherry.workers.dev
