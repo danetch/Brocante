@@ -122,6 +122,11 @@ requested ──► reserved ──► sent ──► paid
    (ex. `[Broc] #<id commande>`). Le joueur valide l'envoi.
 6b. ✅ **Préparation à la banque** : panneau à côté de la banque listant les commandes à envoyer ; « Sortir » / « Tout sortir » déplace les quantités commandées de la banque et de la banque de bataillon vers les sacs.
 6c. ✅ **Mode automatique** : un objet dont l'enchère a expiré deux fois (comptées sur tout le compte, à la reprise de l'objet dans le courrier d'expiration) est mis en vente au prix suggéré ; `/broc auto on|off`.
+6d. ✅ **Options** (Échap > Options > AddOns > Brocante, `/broc options`) : règle de prix (par défaut le plus haut entre
+   PNJ ×2 et 50 % du prix HV), multiplicateur, part du prix HV, âge maximal d'un prix HV (les objets invendus gardent
+   des prix irréalistes), mode automatique et nombre d'expirations, style d'alerte.
+6e. ✅ **Alertes à la connexion** : commandes à envoyer (vendeur) et commandes arrivées (acheteur), au centre de l'écran
+   avec un son ou dans la discussion.
 7. ✅ **Vérification côté acheteur** : à l'ouverture d'un COD, comparer l'objet joint à la commande attendue
    (itemID + bonus IDs + quantité + montant). Alerte bien visible en cas d'écart ou de COD inconnu.
 8. ✅ **Journal d'événements** : envois, paiements reçus (courrier de paiement COD), retours, COD acceptés.
