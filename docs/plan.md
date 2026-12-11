@@ -94,20 +94,19 @@ requested ──► reserved ──► sent ──► paid
 - [x] Confirmer les contraintes de courrier (royaume, faction, délai COD 2 jours)
 - [x] Vérifier la compatibilité avec les CGU et la politique des addons
 - [x] Choisir le nom : **Brocante**
-- [ ] Vérifier que le nom est libre sur CurseForge / Wago
 - [x] Créer le repo GitHub (`danetch/Brocante`)
 - [x] Licence : GPL-3.0 (addon, app, site), AGPL-3.0 (serveur)
-- [ ] Structure du repo :
+- [x] Structure du repo :
   ```
   /addon          addon principal
   /addon-data     addon de données (gabarit, rempli par l'app)
   /companion      app compagnon
-  /server         API (Workers + D1)
-  /web            site de consultation
-  /docs           ce plan, schémas, formats de fichiers
+  /server         API (Workers + D1) et site (server/public)
+  /tests          tests de la logique de l'addon (Lua 5.1)
+  /docs           ce plan, formats de fichiers
   ```
 - [x] Rédiger `docs/formats.md` : format des SavedVariables et du fichier `Data.lua` (versionné)
-- [ ] Tester en jeu le comportement d'un COD envoyé à un joueur hors guilde (délai, expiration, retour)
+- [ ] Tester en jeu un COD entre deux comptes différents (délai d'1 h, expiration, retour) : test prévu avec un membre de la guilde
 
 ### Phase 1 — Addon (hors ligne, testable seul)
 1. ✅ **Squelette** : `.toc`, chargement, commande `/broc` (et `/brocante`), SavedVariables par compte et par personnage.
@@ -131,7 +130,7 @@ requested ──► reserved ──► sent ──► paid
    (itemID + bonus IDs + quantité + montant). Alerte bien visible en cas d'écart ou de COD inconnu.
 8. ✅ **Journal d'événements** : envois, paiements reçus (courrier de paiement COD), retours, COD acceptés.
    C'est ce journal que l'app envoie au serveur.
-9. Localisation FR / EN.
+9. ✅ Localisation FR / EN.
 
 ### Phase 2 — App compagnon (Tauri, Windows) — voir `companion/README.md`
 1. ✅ Choix technique : Tauri (Rust + petite fenêtre web), distribution par le Microsoft Store.
@@ -146,7 +145,10 @@ requested ──► reserved ──► sent ──► paid
    l'app invite alors à la mettre à jour.
 9. [ ] L'app installe et met à jour l'addon elle-même (pas de CurseForge / Wago) : les fichiers de l'addon sont
    embarqués dans l'app, une seule version pour les deux ; installation dans `Interface/AddOns` via un dossier
-   temporaire puis renommage ; réglage pour la désactiver.
+   temporaire puis renommage ; réglage pour la désactiver. Mettre de vrais numéros de version dans les `.toc`
+   (aujourd'hui `@project-version@`, remplacé seulement par le workflow Release).
+10. ✅ Release GitHub de bêta : workflow `release.yml` (Actions > Release > Run workflow, ou tag `v*`) qui publie
+   l'installateur NSIS non signé et un zip de l'addon. En attendant le Store et l'installation de l'addon par l'app.
 
 ### Phase 3 — Serveur (Cloudflare Workers + D1) — voir `server/README.md`
 1. ✅ Schéma de données (`server/migrations/0001_init.sql`) : utilisateurs, royaumes, personnages,
@@ -159,7 +161,8 @@ requested ──► reserved ──► sent ──► paid
 5. ✅ Tâches planifiées : commandes non envoyées expirées, annonces périmées masquées, nettoyage.
 6. ✅ Rapprochement des événements vendeur / acheteur → statut final ; réputation (ventes réussies,
    commandes jamais envoyées).
-7. [ ] Mise en ligne : compte Cloudflare, client Battle.net, secrets, domaine.
+7. ✅ Mise en ligne : https://brocante.danetcherry.workers.dev, base D1 `brocante-eu` (Europe de l'Ouest),
+   déploiement automatique (`deploy.yml`) à chaque push sur `server/**`. Domaine personnalisé : plus tard.
 8. [ ] Limitation de débit.
 
 ### Phase 4 — Site web (servi par le même Worker, `server/public/`)
@@ -181,10 +184,20 @@ requested ──► reserved ──► sent ──► paid
   mauvais objet envoyé, deux acheteurs simultanés, app non lancée.
 
 ### Phase 6 — Publication
-- Publication de l'addon sur CurseForge / Wago, de l'app sur GitHub Releases.
+- Publication de l'app sur le Microsoft Store ; l'addon est installé et mis à jour par l'app
+  (pas de CurseForge / Wago, décision prise).
 - Documentation utilisateur FR / EN.
 
 ---
+
+## Prochaines étapes (dans l'ordre)
+1. Test réel à deux comptes avec un membre de la guilde (release `v0.1.0-beta1`), puis relire les SavedVariables
+   pour vérifier l'enchaînement commande → envoi → paiement.
+2. Phase 2.9 : l'app installe et met à jour l'addon.
+3. Phase 2.8 : contrôle de version app ↔ serveur.
+4. Phase 2.7 : paquet MSIX et Microsoft Store (compte Partner Center individuel gratuit à créer par danetch).
+5. Phase 3.8 : limitation de débit.
+6. Phase 5 : bêta avec la guilde, puis décisions ci-dessous.
 
 ## À décider pendant la bêta
 - Sanctions automatiques : limiter les acheteurs aux impayés répétés (par ex. 2 en 30 jours → une seule commande
@@ -193,12 +206,9 @@ requested ──► reserved ──► sent ──► paid
 - Relance entre addons (acheteur et vendeur connectés en même temps) si des commandes traînent.
 
 ## Questions ouvertes
-- Technologie de l'app compagnon.
-- Délai d'expédition laissé au vendeur avant annulation.
 - Prix de référence (API AH de Blizzard) affiché à côté des annonces : v1 ou plus tard ?
 - Gestion des piles partielles (vendre 5 sur 20).
 - Réputation : simple compteur ou note ?
 
 ## Nom
 **Brocante** — slash `/broc` et `/brocante`. Repo : `danetch/Brocante`.
-Reste à vérifier la disponibilité du nom sur CurseForge / Wago avant publication.
