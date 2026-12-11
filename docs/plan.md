@@ -136,7 +136,12 @@ requested ──► reserved ──► sent ──► paid
 5. ✅ Synchronisation : envoi à chaque écriture de Brocante.lua, commandes récupérées toutes les 5 min,
    `Data.lua` réécrit seulement s'il change (écriture atomique).
 6. ✅ Icône dans la zone de notification (état, synchroniser, site, réglages, quitter), démarrage avec Windows.
-7. [ ] Paquet MSIX et publication sur le Microsoft Store.
+7. [ ] Paquet MSIX et publication sur le Microsoft Store (mises à jour de l'app automatiques par le Store).
+8. [ ] Contrôle de version : l'app envoie sa version à chaque synchro ; le serveur peut répondre « trop ancienne »,
+   l'app invite alors à la mettre à jour.
+9. [ ] L'app installe et met à jour l'addon elle-même (pas de CurseForge / Wago) : les fichiers de l'addon sont
+   embarqués dans l'app, une seule version pour les deux ; installation dans `Interface/AddOns` via un dossier
+   temporaire puis renommage ; réglage pour la désactiver.
 
 ### Phase 3 — Serveur (Cloudflare Workers + D1) — voir `server/README.md`
 1. ✅ Schéma de données (`server/migrations/0001_init.sql`) : utilisateurs, royaumes, personnages,
