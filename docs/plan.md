@@ -186,6 +186,12 @@ requested ──► reserved ──► sent ──► paid
 
 ---
 
+## À décider pendant la bêta
+- Sanctions automatiques : limiter les acheteurs aux impayés répétés (par ex. 2 en 30 jours → une seule commande
+  en cours pendant 2 semaines) et masquer les vendeurs qui n'envoient pas (2 en 30 jours → annonces masquées
+  une semaine). Pour l'instant, seule la réputation est affichée.
+- Relance entre addons (acheteur et vendeur connectés en même temps) si des commandes traînent.
+
 ## Questions ouvertes
 - Technologie de l'app compagnon.
 - Délai d'expédition laissé au vendeur avant annulation.
