@@ -32,6 +32,10 @@ pub fn t(key: &str) -> &'static str {
         "notif_summary" => if fr { "{send} commande(s) à envoyer, {collect} commande(s) à récupérer. En jeu : /reload." } else { "{send} order(s) to send, {collect} order(s) to collect. In game: /reload." },
         "notif_soon_title" => if fr { "Commande à récupérer" } else { "Order to collect" },
         "notif_soon" => if fr { "Plus que {hours} h pour récupérer {item} avec {buyer} : sinon il repart chez le vendeur." } else { "Only {hours} h left to collect {item} with {buyer}: otherwise it goes back to the seller." },
+        "notif_addon_installed_title" => if fr { "Addon Brocante installé" } else { "Brocante addon installed" },
+        "notif_addon_installed" => if fr { "Version {version}. Lancez le jeu, ou tapez /reload s'il est ouvert." } else { "Version {version}. Start the game, or type /reload if it is running." },
+        "notif_addon_updated_title" => if fr { "Addon Brocante mis à jour" } else { "Brocante addon updated" },
+        "notif_addon_updated" => if fr { "Version {version}. En jeu : /reload pour l'utiliser." } else { "Version {version}. In game: /reload to use it." },
         _ => "?",
     }
 }

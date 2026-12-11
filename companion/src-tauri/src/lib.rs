@@ -4,6 +4,12 @@
 mod login;
 mod text;
 
+/// The addon files, embedded at build time by build.rs.
+mod embedded {
+    include!(concat!(env!("OUT_DIR"), "/addon_files.rs"));
+}
+
+use brocante_core::addon::{self, Outcome};
 use brocante_core::api::{Api, ApiError};
 use brocante_core::engine::{self, SyncError, SyncState};
 use brocante_core::wow;
@@ -28,6 +34,8 @@ const CHECK_EVERY: Duration = Duration::from_secs(15);
 const POLL_EVERY_SECS: i64 = 5 * 60;
 const KEYRING_SERVICE: &str = "Brocante";
 const BACKGROUND_FLAG: &str = "--background";
+/// Version of the app, and of the addon it carries.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +45,9 @@ struct Config {
     /// Windows notifications for new orders and shipped purchases.
     #[serde(default = "yes")]
     notifications: bool,
+    /// Install the embedded addon and keep it up to date.
+    #[serde(default = "yes")]
+    install_addon: bool,
 }
 
 fn yes() -> bool {
@@ -45,7 +56,7 @@ fn yes() -> bool {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { server_url: DEFAULT_SERVER.to_string(), wow_dir: None, notifications: true }
+        Config { server_url: DEFAULT_SERVER.to_string(), wow_dir: None, notifications: true, install_addon: true }
     }
 }
 
@@ -59,6 +70,13 @@ struct Status {
     wow_dir: Option<String>,
     wow_dir_valid: bool,
     addon_installed: bool,
+    /// Version of the addon in the game folder, if any.
+    addon_version: Option<String>,
+    app_version: String,
+    install_addon: bool,
+    /// Set when the installed addon is newer than the app's and was left alone.
+    addon_newer: bool,
+    addon_error: Option<String>,
     accounts: Vec<String>,
     syncing: bool,
     last_sync: Option<i64>,
@@ -79,6 +97,8 @@ struct Inner {
     last_error: Option<String>,
     orders: usize,
     unknown_characters: Vec<String>,
+    addon_newer: bool,
+    addon_error: Option<String>,
 }
 
 struct Shared {
@@ -144,6 +164,11 @@ impl Shared {
             wow_dir: inner.config.wow_dir.as_ref().map(|p| p.display().to_string()),
             wow_dir_valid: retail.is_some(),
             addon_installed: retail.as_deref().is_some_and(wow::addon_installed),
+            addon_version: retail.as_deref().and_then(|r| addon::installed_version(&addon::addons_dir(r), addon::MAIN)),
+            app_version: VERSION.to_string(),
+            install_addon: inner.config.install_addon,
+            addon_newer: inner.addon_newer,
+            addon_error: inner.addon_error.clone(),
             accounts: retail.as_deref().map(wow::accounts).unwrap_or_default().into_iter().map(|a| a.name).collect(),
             syncing: inner.syncing,
             last_sync: inner.last_sync,
@@ -254,15 +279,54 @@ fn notify_changes(app: &AppHandle, report: &engine::Report) {
 }
 
 // ---------------------------------------------------------------------------
+// Installing and updating the addon
+// ---------------------------------------------------------------------------
+/// Installs the embedded addon, or updates it, if the setting allows it.
+fn check_addon(app: &AppHandle, shared: &Shared) {
+    let (enabled, wow_dir, notifications) = {
+        let inner = shared.inner.lock().unwrap();
+        (inner.config.install_addon, inner.config.wow_dir.clone(), inner.config.notifications)
+    };
+    let retail = wow_dir.as_deref().and_then(wow::retail_dir);
+    let result = match (&retail, enabled) {
+        (Some(retail), true) => Some(addon::ensure_installed(retail, embedded::ADDON_FILES, VERSION)),
+        _ => None,
+    };
+    let mut message = None;
+    {
+        let mut inner = shared.inner.lock().unwrap();
+        inner.addon_newer = false;
+        inner.addon_error = None;
+        match result {
+            None | Some(Ok(Outcome::UpToDate)) => {}
+            Some(Ok(Outcome::Installed)) => message = Some((t("notif_addon_installed_title"), t("notif_addon_installed"))),
+            Some(Ok(Outcome::Updated { .. })) => message = Some((t("notif_addon_updated_title"), t("notif_addon_updated"))),
+            Some(Ok(Outcome::NewerInstalled { .. })) => inner.addon_newer = true,
+            Some(Err(e)) => inner.addon_error = Some(e.to_string()),
+        }
+    }
+    if let (Some((title, body)), true) = (message, notifications) {
+        let _ = app.notification().builder().title(title).body(body.replace("{version}", VERSION)).show();
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Background synchronization
 // ---------------------------------------------------------------------------
 async fn worker(app: AppHandle, shared: Arc<Shared>) {
     let mut last_poll = 0i64;
+    let mut last_addon_check = 0i64;
     loop {
         let forced = tokio::select! {
             _ = shared.wake.notified() => true,
             _ = tokio::time::sleep(CHECK_EVERY) => false,
         };
+        // The addon is checked at start-up, on demand, and every few minutes (cheap: one .toc read).
+        if forced || now_secs() - last_addon_check >= POLL_EVERY_SECS {
+            last_addon_check = now_secs();
+            check_addon(&app, &shared);
+            publish(&app);
+        }
         let (token, wow_dir, server, mut state) = {
             let inner = shared.inner.lock().unwrap();
             (inner.token.clone(), inner.config.wow_dir.clone(), inner.config.server_url.clone(), inner.state.clone())
@@ -416,6 +480,19 @@ fn set_notifications(app: AppHandle, shared: SharedState, enabled: bool) -> Stat
 }
 
 #[tauri::command]
+fn set_install_addon(app: AppHandle, shared: SharedState, enabled: bool) -> Status {
+    {
+        let mut inner = shared.inner.lock().unwrap();
+        inner.config.install_addon = enabled;
+        shared.save_config(&inner.config);
+    }
+    if enabled {
+        shared.wake.notify_one();
+    }
+    shared.status(&app)
+}
+
+#[tauri::command]
 fn open_site(app: AppHandle, shared: SharedState) {
     let url = shared.inner.lock().unwrap().config.server_url.clone();
     let _ = app.opener().open_url(url, None::<&str>);
@@ -505,7 +582,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
-            get_status, set_wow_dir, set_server_url, login, logout, sync_now, set_autostart, set_notifications, open_site
+            get_status, set_wow_dir, set_server_url, login, logout, sync_now, set_autostart, set_notifications, set_install_addon, open_site
         ])
         .on_window_event(|window, event| {
             // Closing the window keeps the app running in the notification area.
@@ -538,6 +615,8 @@ pub fn run() {
                     last_error: None,
                     orders: 0,
                     unknown_characters: vec![],
+                    addon_newer: false,
+                    addon_error: None,
                 }),
                 wake: tokio::sync::Notify::new(),
                 config_dir,
@@ -589,7 +668,22 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::item_name;
+    use super::{embedded::ADDON_FILES, item_name, VERSION};
+    use brocante_core::addon;
+
+    #[test]
+    fn embeds_every_file_listed_in_the_tocs() {
+        for name in [addon::MAIN, addon::DATA] {
+            let toc_path = format!("{name}/{name}.toc");
+            let toc = ADDON_FILES.iter().find(|f| f.path == toc_path).expect("toc embedded");
+            let text = String::from_utf8_lossy(toc.bytes);
+            assert_eq!(addon::toc_version(&text).as_deref(), Some(VERSION));
+            for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+                let path = format!("{name}/{}", line.replace('\\', "/"));
+                assert!(ADDON_FILES.iter().any(|f| f.path == path), "{path} is not embedded");
+            }
+        }
+    }
 
     #[test]
     fn item_names_without_icons() {

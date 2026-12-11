@@ -50,6 +50,11 @@ courrier contre remboursement (COD). Uniquement de l'or du jeu, jamais d'argent 
   (`Brocante.lua`, `!BugGrabber.lua`) et `F:\World of Warcraft\_retail_\Logs` (`taint.log`).
 - Personnages de test : Lofo-Ysondre et Lofocet-Ysondre ; commandes de test : `/broc test Nom-Royaume`.
 
+## Version
+Une seule version pour l'app et l'addon : `companion/Cargo.toml` et `## Version` des deux `.toc` (vérifié par
+`companion/src-tauri/build.rs`). Le tag de release doit être `v<version>` ou `v<version>-suffixe` (ex. `v0.1.0-beta2`).
+L'app installe l'addon embarqué si celui en place est plus ancien ; une copie de même version n'est pas écrasée.
+
 ## Commits
 Auteur `danetch <danetch@users.noreply.github.com>`, messages en français, terminés par la ligne
 `Co-Authored-By:` du modèle utilisé.

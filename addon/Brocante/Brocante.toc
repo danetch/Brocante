@@ -3,7 +3,7 @@
 ## Notes: Sell the items sleeping in your bags by cash-on-delivery mail.
 ## Notes-frFR: Vendez par courrier contre remboursement les objets qui dorment dans vos sacs.
 ## Author: danetch
-## Version: @project-version@
+## Version: 0.1.0
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10
 ## SavedVariables: BrocanteDB
 ## OptionalDeps: Brocante_Data, Auctionator

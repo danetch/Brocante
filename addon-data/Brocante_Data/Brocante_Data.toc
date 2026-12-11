@@ -3,6 +3,6 @@
 ## Notes: Data written by the Brocante companion app. Do not edit by hand.
 ## Notes-frFR: Données écrites par l'app compagnon Brocante. Ne pas modifier à la main.
 ## Author: danetch
-## Version: @project-version@
+## Version: 0.1.0
 
 Data.lua

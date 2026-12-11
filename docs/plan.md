@@ -143,10 +143,12 @@ requested ──► reserved ──► sent ──► paid
 7. [ ] Paquet MSIX et publication sur le Microsoft Store (mises à jour de l'app automatiques par le Store).
 8. [ ] Contrôle de version : l'app envoie sa version à chaque synchro ; le serveur peut répondre « trop ancienne »,
    l'app invite alors à la mettre à jour.
-9. [ ] L'app installe et met à jour l'addon elle-même (pas de CurseForge / Wago) : les fichiers de l'addon sont
-   embarqués dans l'app, une seule version pour les deux ; installation dans `Interface/AddOns` via un dossier
-   temporaire puis renommage ; réglage pour la désactiver. Mettre de vrais numéros de version dans les `.toc`
-   (aujourd'hui `@project-version@`, remplacé seulement par le workflow Release).
+9. ✅ L'app installe et met à jour l'addon elle-même (pas de CurseForge / Wago) : les fichiers des deux addons
+   sont embarqués dans l'app à la compilation, une seule version pour les deux (`companion/Cargo.toml` = `## Version`
+   des `.toc`, vérifié à la compilation et par le workflow Release). Installation dans `Interface/AddOns` via un dossier
+   temporaire puis renommage ; une version plus récente installée à la main est laissée telle quelle ; dans
+   `Brocante_Data`, seul le `.toc` est mis à jour (`Data.lua` n'est créé que s'il manque). Vérification au démarrage,
+   puis toutes les 5 min ; notification « /reload » après une mise à jour ; case à cocher pour la désactiver.
 10. ✅ Release GitHub de bêta : workflow `release.yml` (Actions > Release > Run workflow, ou tag `v*`) qui publie
    l'installateur NSIS non signé et un zip de l'addon. En attendant le Store et l'installation de l'addon par l'app.
 
@@ -193,11 +195,10 @@ requested ──► reserved ──► sent ──► paid
 ## Prochaines étapes (dans l'ordre)
 1. Test réel à deux comptes avec un membre de la guilde (release `v0.1.0-beta1`), puis relire les SavedVariables
    pour vérifier l'enchaînement commande → envoi → paiement.
-2. Phase 2.9 : l'app installe et met à jour l'addon.
-3. Phase 2.8 : contrôle de version app ↔ serveur.
-4. Phase 2.7 : paquet MSIX et Microsoft Store (compte Partner Center individuel gratuit à créer par danetch).
-5. Phase 3.8 : limitation de débit.
-6. Phase 5 : bêta avec la guilde, puis décisions ci-dessous.
+2. Phase 2.8 : contrôle de version app ↔ serveur.
+3. Phase 2.7 : paquet MSIX et Microsoft Store (compte Partner Center individuel gratuit à créer par danetch).
+4. Phase 3.8 : limitation de débit.
+5. Phase 5 : bêta avec la guilde, puis décisions ci-dessous.
 
 ## À décider pendant la bêta
 - Sanctions automatiques : limiter les acheteurs aux impayés répétés (par ex. 2 en 30 jours → une seule commande

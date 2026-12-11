@@ -9,6 +9,9 @@ entre l'addon et le serveur. Licence : GPL-3.0.
   `Interface/AddOns/Brocante_Data/Data.lua`, que l'addon lit à la connexion ou au `/reload`.
 - Connexion Battle.net par le navigateur ; le jeton de session est rangé dans le gestionnaire
   d'identifiants de Windows.
+- Elle installe l'addon (`Brocante` et `Brocante_Data`, embarqués dans l'app) dans `Interface/AddOns`
+  et le met à jour quand l'app change de version (réglage désactivable). Une version plus récente
+  installée à la main n'est pas touchée ; `Data.lua` n'est jamais écrasé par l'installation.
 - Le dossier World of Warcraft est trouvé tout seul (registre de Windows, emplacements
   courants) ou choisi dans la fenêtre de réglages.
 
@@ -16,11 +19,15 @@ entre l'addon et le serveur. Licence : GPL-3.0.
 
 | Dossier | Contenu |
 |---|---|
-| `core/` | Partie indépendante de Windows, testée : lecture des SavedVariables (`lua.rs`), requête de synchronisation et `Data.lua` (`protocol.rs`), fichiers du jeu (`wow.rs`), client HTTP (`api.rs`), passe de synchronisation (`engine.rs`) |
+| `core/` | Partie indépendante de Windows, testée : installation de l'addon (`addon.rs`), lecture des SavedVariables (`lua.rs`), requête de synchronisation et `Data.lua` (`protocol.rs`), fichiers du jeu (`wow.rs`), client HTTP (`api.rs`), passe de synchronisation (`engine.rs`) |
 | `src-tauri/` | App Tauri : icône et menu de la zone de notification, synchronisation en tâche de fond, connexion, réglages |
 | `ui/` | Fenêtre de réglages (HTML/CSS/JS sans dépendance) |
 
 ## Développement
+
+**Version** : l'app et l'addon ont un seul numéro de version, à changer en même temps dans
+`companion/Cargo.toml` et dans `## Version` des deux `.toc` (`src-tauri/build.rs` refuse de compiler sinon).
+Les fichiers de l'addon sont embarqués à la compilation : recompiler l'app après toute modification de l'addon.
 
 ```sh
 npm install

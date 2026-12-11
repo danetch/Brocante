@@ -27,6 +27,20 @@ jobs:
       TAG: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+
+      # The app and the addon share one version (companion/Cargo.toml and both .toc files,
+      # checked by companion/src-tauri/build.rs): the tag must be that version, with an
+      # optional suffix such as -beta2.
+      - name: Check the version
+        shell: pwsh
+        working-directory: .
+        run: |
+          $version = (Select-String -Path companion/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $tag = $env:TAG.TrimStart("v")
+          if ($tag -ne $version -and -not $tag.StartsWith("$version-")) {
+            throw "Le tag $env:TAG ne correspond pas à la version $version (companion/Cargo.toml et .toc)."
+          }
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -47,9 +61,6 @@ jobs:
           New-Item -ItemType Directory -Force dist/addon | Out-Null
           Copy-Item -Recurse addon/Brocante dist/addon/Brocante
           Copy-Item -Recurse addon-data/Brocante_Data dist/addon/Brocante_Data
-          Get-ChildItem dist/addon -Recurse -Filter *.toc | ForEach-Object {
-            (Get-Content $_.FullName) -replace '@project-version@', $version | Set-Content $_.FullName
-          }
           Compress-Archive -Path dist/addon/Brocante, dist/addon/Brocante_Data -DestinationPath dist/Brocante-addon-$version.zip
           Copy-Item companion/target/release/bundle/nsis/*.exe dist/
           Get-ChildItem dist
@@ -69,12 +80,12 @@ jobs:
             1. Téléchargez **`Brocante_…_x64-setup.exe`** ci-dessous et lancez-le.
                L'installateur n'est pas encore signé : si Windows affiche « Windows a protégé votre ordinateur »,
                cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
-            2. Téléchargez **`Brocante-addon-….zip`** et décompressez-le dans
-               `World of Warcraft\_retail_\Interface\AddOns` (vous devez obtenir les dossiers `Brocante` et `Brocante_Data`).
-            3. Ouvrez l'app (icône près de l'horloge), connectez-vous avec Battle.net.
-            4. En jeu : `/broc` pour ouvrir Brocante. Le site : https://brocante.danetcherry.workers.dev
+            2. L'app s'ouvre : connectez-vous avec Battle.net. Elle installe l'addon dans
+               `World of Warcraft\_retail_\Interface\AddOns` et le tient à jour (réglage désactivable).
+            3. En jeu : `/broc` pour ouvrir Brocante (`/reload` si le jeu était déjà lancé).
+               Le site : https://brocante.danetcherry.workers.dev
 
-            Bientôt, l'app installera et mettra à jour l'addon elle-même.
+            Le zip `Brocante-addon-….zip` contient le même addon, pour une installation à la main.
 
             ---
 
@@ -82,6 +93,8 @@ jobs:
 
             1. Download **`Brocante_…_x64-setup.exe`** below and run it. The installer is not signed yet:
                if Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
-            2. Download **`Brocante-addon-….zip`** and extract it into `World of Warcraft\_retail_\Interface\AddOns`.
-            3. Open the app (icon near the clock) and sign in with Battle.net.
-            4. In game: `/broc`. Website: https://brocante.danetcherry.workers.dev
+            2. The app opens: sign in with Battle.net. It installs the addon in
+               `World of Warcraft\_retail_\Interface\AddOns` and keeps it up to date (can be turned off).
+            3. In game: `/broc` (`/reload` if the game was already running). Website: https://brocante.danetcherry.workers.dev
+
+            The `Brocante-addon-….zip` file holds the same addon, to install by hand.

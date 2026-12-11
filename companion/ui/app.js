@@ -17,6 +17,12 @@ const TEXTS = {
     pickTitle: "Dossier World of Warcraft",
     noWow: "Dossier introuvable : indiquez le dossier « World of Warcraft ».",
     noAddon: "L'addon Brocante n'est pas installé dans ce dossier.",
+    noAddonManual: "L'addon Brocante n'est pas installé : cochez « Installer et mettre à jour l'addon » ci-dessous.",
+    addonVersion: "Addon Brocante {version} installé.",
+    addonNewer: "Addon Brocante {version} installé, plus récent que celui de l'app ({app}) : laissé tel quel.",
+    addonError: "Impossible d'installer l'addon : {error}",
+    installAddon: "Installer et mettre à jour l'addon Brocante automatiquement",
+    appVersion: "Version {version}",
     accounts: "Comptes avec des données Brocante : {list}",
     noAccounts: "Pas encore de données Brocante : lancez le jeu avec l'addon, puis déconnectez-vous ou tapez /reload.",
     sync: "Synchronisation",
@@ -47,6 +53,12 @@ const TEXTS = {
     pickTitle: "World of Warcraft folder",
     noWow: "Folder not found: choose the \"World of Warcraft\" folder.",
     noAddon: "The Brocante addon is not installed in this folder.",
+    noAddonManual: "The Brocante addon is not installed: tick \"Install and update the addon\" below.",
+    addonVersion: "Brocante addon {version} installed.",
+    addonNewer: "Brocante addon {version} installed, newer than the app's ({app}): left as it is.",
+    addonError: "Could not install the addon: {error}",
+    installAddon: "Install and update the Brocante addon automatically",
+    appVersion: "Version {version}",
     accounts: "Accounts with Brocante data: {list}",
     noAccounts: "No Brocante data yet: start the game with the addon, then log out or type /reload.",
     sync: "Synchronization",
@@ -84,7 +96,10 @@ function render(s) {
   $("wow-dir").textContent = s.wowDir ?? "—";
   const notes = [];
   if (!s.wowDirValid) notes.push(tr("noWow"));
-  else if (!s.addonInstalled) notes.push(tr("noAddon"));
+  else if (s.addonError) notes.push(tr("addonError", { error: s.addonError }));
+  else if (!s.addonInstalled) notes.push(tr(s.installAddon ? "noAddon" : "noAddonManual"));
+  else if (s.addonNewer) notes.push(tr("addonNewer", { version: s.addonVersion ?? "?", app: s.appVersion }));
+  else if (s.addonVersion) notes.push(tr("addonVersion", { version: s.addonVersion }));
   if (s.wowDirValid) notes.push(s.accounts.length ? tr("accounts", { list: s.accounts.join(", ") }) : tr("noAccounts"));
   $("wow-notes").textContent = notes.join(" ");
 
@@ -97,6 +112,8 @@ function render(s) {
 
   $("autostart").checked = s.autostart;
   $("notifications").checked = s.notifications;
+  $("install-addon").checked = s.installAddon;
+  $("app-version").textContent = tr("appVersion", { version: s.appVersion });
   if (document.activeElement !== $("server-url")) $("server-url").value = s.serverUrl;
 
   const ready = s.loggedIn && s.wowDirValid && s.addonInstalled;
@@ -129,6 +146,7 @@ $("sync-now").addEventListener("click", () => invoke("sync_now"));
 $("open-site").addEventListener("click", () => invoke("open_site"));
 $("autostart").addEventListener("change", (e) => call("set_autostart", { enabled: e.target.checked }));
 $("notifications").addEventListener("change", (e) => call("set_notifications", { enabled: e.target.checked }));
+$("install-addon").addEventListener("change", (e) => call("set_install_addon", { enabled: e.target.checked }));
 $("pick-dir").addEventListener("click", async () => {
   const path = await open({ directory: true, title: tr("pickTitle") });
   if (path) call("set_wow_dir", { path });
