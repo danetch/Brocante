@@ -1,25 +1,24 @@
 local _, ns = ...
 
--- Automatic mode: an item whose auction has expired twice is listed in Brocante.
+-- Automatic mode: an item whose auction has expired several times (2 by default) is listed in Brocante.
 --
 -- Expired auctions come back by mail (subject AUCTION_EXPIRED_MAIL_SUBJECT). When the player
 -- takes the item out of such a mail, its key is counted (counts are kept per account, so
--- expirations on different characters add up). At the second expiration the item is listed
+-- expirations on different characters add up). At the chosen number of expirations the item is listed
 -- at the suggested price, for everything the character owns of it, once it is in the bags.
 -- Can be turned off with /broc auto off.
 
 local Auto = {}
 ns.Auto = Auto
 
-Auto.THRESHOLD = 2
 local MAX_RECEIVE = ATTACHMENTS_MAX_RECEIVE or 16
 
 function Auto.IsEnabled()
-    return ns.db.settings.autoList ~= false
+    return ns.Setting("autoList")
 end
 
 function Auto.SetEnabled(enabled)
-    ns.db.settings.autoList = enabled
+    ns.SetSetting("autoList", enabled)
 end
 
 -- "Auction expired: %s" -> "^Auction expired: .+$" (magic characters escaped).
@@ -45,7 +44,7 @@ local function Count(key, mailID)
     countedMails[mailID] = true
     local counts = ns.db.expiredCounts
     counts[key] = (counts[key] or 0) + 1
-    if counts[key] >= Auto.THRESHOLD and not ns.Listings.Get(key) then
+    if counts[key] >= ns.Setting("autoListThreshold") and not ns.Listings.Get(key) then
         pending[key] = true
     end
 end
@@ -82,9 +81,9 @@ function Auto.ProcessPending()
             pending[key] = nil
             local gold = ns.Pricing.Suggest(item, item.count)
             if gold and ns.Listings.Set(item, item.count, gold, true) then
-                ns.Print(L.AUTO_LISTED, item.link, item.count, GetMoneyString(gold * 10000, true))
+                ns.Print(L.AUTO_LISTED, ns.Setting("autoListThreshold"), item.link, item.count, GetMoneyString(gold * 10000, true))
             else
-                ns.Print(L.AUTO_NO_PRICE, item.link)
+                ns.Print(L.AUTO_NO_PRICE, ns.Setting("autoListThreshold"), item.link)
             end
         end
         -- not in the bags yet: wait for the next scan

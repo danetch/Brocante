@@ -20,4 +20,6 @@ Orders.lua
 Mail.lua
 Bank.lua
 Auto.lua
+Alerts.lua
+Options.lua
 UI.lua

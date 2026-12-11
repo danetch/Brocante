@@ -2,8 +2,12 @@ local _, ns = ...
 
 -- Price suggestions.
 --
--- 1. Auctionator's last seen auction-house price, if Auctionator is installed and knows the item.
--- 2. Otherwise the vendor sell price multiplied by a configurable markup.
+-- Two references, both adjustable in the options:
+--   vendor price x multiplier (2 by default)
+--   auction-house price (Auctionator) x ratio (50 % by default), ignored when older than N days:
+--     items that no longer sell keep their last, often absurd, price for a long time.
+-- Rule "max" (default) takes the higher of the two, "ah" the AH reference when there is one,
+-- "vendor" the vendor reference only.
 -- The suggestion only pre-fills the price box: the player always decides.
 
 local Pricing = {}
@@ -11,14 +15,12 @@ ns.Pricing = Pricing
 
 local CALLER_ID = "Brocante"
 local COPPER_PER_GOLD = 10000
-Pricing.DEFAULT_MARKUP = 3
-
 function Pricing.GetMarkup()
-    return ns.db.settings.vendorMarkup or Pricing.DEFAULT_MARKUP
+    return ns.Setting("vendorMultiplier")
 end
 
 function Pricing.SetMarkup(value)
-    ns.db.settings.vendorMarkup = value
+    ns.SetSetting("vendorMultiplier", value)
 end
 
 local function AuctionatorAPI()
@@ -60,16 +62,36 @@ function Pricing.VendorPrice(link, itemID)
     return nil
 end
 
+-- AH price usable as a reference: known, and seen recently enough.
+local function FreshAuctionPrice(link)
+    local price, age = Pricing.AuctionPrice(link)
+    if price and age and age > ns.Setting("ahMaxAge") then return nil, age, true end
+    return price, age, false
+end
+
+-- Suggested unit price in copper and its source ("ah" | "vendor"), or nil.
+function Pricing.SuggestUnit(item)
+    local rule = ns.Setting("priceRule")
+    local vendor = Pricing.VendorPrice(item.link, item.itemID)
+    local fromVendor = vendor and vendor * ns.Setting("vendorMultiplier")
+    local ah = rule ~= "vendor" and FreshAuctionPrice(item.link) or nil
+    local fromAH = ah and ah * ns.Setting("ahRatio") / 100
+    if rule == "ah" then
+        if fromAH then return fromAH, "ah" end
+        return fromVendor, fromVendor and "vendor" or nil
+    elseif rule == "vendor" then
+        return fromVendor, fromVendor and "vendor" or nil
+    end
+    if fromAH and (not fromVendor or fromAH >= fromVendor) then return fromAH, "ah" end
+    return fromVendor, fromVendor and "vendor" or nil
+end
+
 -- Suggested price for `quantity` items, in whole gold (at least 1), and where it comes from.
 -- Returns nil when there is nothing to base a suggestion on (e.g. caged pets without AH data).
 function Pricing.Suggest(item, quantity)
     quantity = quantity or item.count or 1
-    local unit, source = Pricing.AuctionPrice(item.link), "ah"
-    if not unit then
-        local vendor = Pricing.VendorPrice(item.link, item.itemID)
-        if not vendor then return nil end
-        unit, source = vendor * Pricing.GetMarkup(), "vendor"
-    end
+    local unit, source = Pricing.SuggestUnit(item)
+    if not unit then return nil end
     local gold = math.max(1, math.ceil(unit * quantity / COPPER_PER_GOLD))
     return gold, source
 end
@@ -81,7 +103,11 @@ function Pricing.Describe(item)
     local ah, age = Pricing.AuctionPrice(item.link)
     if ah then
         local text = L.PRICE_AH:format(GetMoneyString(ah - ah % 100, true))
-        if age and age > 0 then text = text .. " " .. L.PRICE_AGE:format(age) end
+        if age and age > ns.Setting("ahMaxAge") then
+            text = "|cff888888" .. text .. " " .. L.PRICE_STALE:format(age) .. "|r"
+        elseif age and age > 0 then
+            text = text .. " " .. L.PRICE_AGE:format(age)
+        end
         parts[#parts + 1] = text
     end
     local vendor = Pricing.VendorPrice(item.link, item.itemID)

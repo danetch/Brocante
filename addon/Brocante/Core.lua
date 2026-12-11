@@ -9,6 +9,27 @@ ns.L = setmetatable(strings, { __index = ns.L_enUS })
 local L = ns.L
 
 ns.DB_VERSION = 1
+
+-- Player options (Esc > Options > AddOns > Brocante, or /broc options).
+ns.DEFAULTS = {
+    priceRule = "max",        -- "max": higher of vendor x multiplier and AH x ratio; "ah": AH first; "vendor"
+    vendorMultiplier = 2,     -- vendor price multiplier
+    ahRatio = 50,             -- percentage of the auction-house price
+    ahMaxAge = 14,            -- AH prices older than this (days) are ignored as stale
+    autoList = true,          -- list items whose auction expired several times
+    autoListThreshold = 2,    -- number of expirations before listing
+    orderAlert = "screen",    -- "screen": centre of the screen and a sound; "chat": chat only
+}
+
+function ns.Setting(key)
+    local value = ns.db and ns.db.settings[key]
+    if value == nil then return ns.DEFAULTS[key] end
+    return value
+end
+
+function ns.SetSetting(key, value)
+    ns.db.settings[key] = value
+end
 ns.MAX_EVENTS = 500 -- journal size cap; the companion app consumes and acknowledges events
 
 ----------------------------------------------------------------------
@@ -40,7 +61,7 @@ end
 --   version    = 1,
 --   characters = { ["Name-Realm"] = <character> },
 --   warband    = { items = {...}, scannedAt = ts },   -- shared by all characters
---   settings   = { vendorMarkup = 3 },
+--   settings   = { priceRule, vendorMultiplier, ahRatio, ahMaxAge, autoList, autoListThreshold, orderAlert },
 --   expiredCounts = { [itemKey] = n },               -- expired auctions per item (automatic mode)
 --   testOrders = { <order> },                         -- created with /broc test
 --   orderState = { [orderId] = { status, sentAt, paidAt, ... } },
@@ -62,6 +83,7 @@ local function InitDB()
     db.events = db.events or {}
     db.nextEventId = db.nextEventId or 1
     db.settings = db.settings or {}
+    db.settings.vendorMarkup = nil -- replaced by vendorMultiplier (default 2)
     db.testOrders = db.testOrders or {}
     db.orderState = db.orderState or {}
     db.expiredCounts = db.expiredCounts or {}
@@ -139,8 +161,8 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
     -- Give the client a moment to load bag contents, otherwise listings
     -- would briefly be seen as missing.
     C_Timer.After(3, function() ns.Inventory.ScanNow() end)
-    local pending = #ns.Orders.ToSend()
-    if pending > 0 then ns.Print(L.PENDING_ORDERS, pending) end
+    if ns.Options then ns.Options.Register() end
+    if ns.Alerts then C_Timer.After(5, ns.Alerts.OnLogin) end
 end)
 
 ----------------------------------------------------------------------
@@ -170,6 +192,8 @@ SlashCmdList.BROCANTE = function(msg)
         local arg = cmd:match("^auto%s+(%S+)")
         if arg == "on" or arg == "off" then ns.Auto.SetEnabled(arg == "on") end
         ns.Print(ns.Auto.IsEnabled() and L.AUTO_ON or L.AUTO_OFF)
+    elseif cmd == "options" or cmd == "config" then
+        ns.Options.Open()
     elseif cmd:match("^markup") then
         local value = tonumber((cmd:match("^markup%s+([%d%.,]+)") or ""):gsub(",", "."), nil)
         if value and value > 0 then
@@ -182,6 +206,7 @@ SlashCmdList.BROCANTE = function(msg)
         ns.Print(L.HELP_TOGGLE)
         ns.Print(L.HELP_SCAN)
         ns.Print(L.HELP_LIST)
+        ns.Print(L.HELP_OPTIONS)
         ns.Print(L.HELP_MARKUP)
         ns.Print(L.HELP_AUTO)
         ns.Print(L.HELP_TEST)

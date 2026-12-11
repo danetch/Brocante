@@ -64,7 +64,7 @@ C_Item = {
 }
 
 local ns = {}
-for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Pricing.lua","Inventory.lua","Listings.lua","Orders.lua","Mail.lua","Bank.lua","Auto.lua"}) do
+for _, f in ipairs({"Locales/enUS.lua","Locales/frFR.lua","Core.lua","Items.lua","Pricing.lua","Inventory.lua","Listings.lua","Orders.lua","Mail.lua","Bank.lua","Auto.lua","Alerts.lua","Options.lua"}) do
   assert(loadfile((ROOT or "./") .. "addon/Brocante/"..f))("Brocante", ns)
 end
 ns.UI = { Refresh = function() end }
@@ -102,16 +102,31 @@ assert(ns.char.listings[wool.key].status == "active")
 ns.Listings.Remove(wool.key)
 assert(ns.char.listings[wool.key] == nil)
 
--- Pricing: vendor x markup, then Auctionator when available
-assert(ns.Pricing.Suggest(wool, 2) == 1)            -- 1500 * 3 * 2 = 9000 copper -> rounded up to 1 gold
+-- Pricing. Defaults: higher of vendor x2 and AH x50 %, AH ignored when older than 14 days.
+assert(ns.Pricing.Suggest(wool, 2) == 1)            -- 1500 * 2 * 2 = 6000 copper -> rounded up to 1 gold
 ns.Pricing.SetMarkup(10)
-assert(ns.Pricing.Suggest(wool, 2) == 3)            -- 30000 copper -> 3 gold
+assert(ns.Pricing.Suggest(wool, 2) == 3)            -- 1500 * 10 * 2 = 30000 copper -> 3 gold
+local ahAge = 2
 Auctionator = { API = { v1 = {
   GetAuctionPriceByItemLink = function(_, link) return link:find("2589") and 125000 or nil end,
-  GetAuctionAgeByItemLink = function() return 2 end,
+  GetAuctionAgeByItemLink = function() return ahAge end,
 } } }
 local gold, source = ns.Pricing.Suggest(wool, 2)
-assert(gold == 25 and source == "ah")
+assert(gold == 13 and source == "ah", gold)          -- max(15000, 62500) * 2 = 125000 -> 12.5 -> 13 gold
+ns.SetSetting("priceRule", "vendor")
+gold, source = ns.Pricing.Suggest(wool, 2)
+assert(gold == 3 and source == "vendor")
+ns.SetSetting("priceRule", "ah"); ns.SetSetting("ahRatio", 20)
+gold, source = ns.Pricing.Suggest(wool, 2)
+assert(gold == 5 and source == "ah", gold)           -- 25000 * 2 = 50000 -> 5 gold, even if vendor is higher
+ns.SetSetting("priceRule", "max"); ns.SetSetting("ahRatio", 10)
+assert(select(2, ns.Pricing.Suggest(wool, 2)) == "vendor")  -- 12500 (AH x10 %) < 15000 (vendor x10)
+ns.SetSetting("ahRatio", 50)
+ahAge = 30                                            -- stale AH price: ignored
+gold, source = ns.Pricing.Suggest(wool, 2)
+assert(gold == 3 and source == "vendor")
+assert(ns.Pricing.Describe(wool):find("trop ancien"), ns.Pricing.Describe(wool))
+ahAge = 2
 assert(ns.Pricing.Suggest({ link = pet, itemID = 82800, count = 1 }) == nil)  -- no data for the pet
 print("describe: " .. ns.Pricing.Describe(wool))
 SlashCmdList.BROCANTE("markup 4,5")
@@ -254,6 +269,35 @@ assert(ns.db.expiredCounts[wool.key] == nil, "count reset once listed")
 SlashCmdList.BROCANTE("auto off"); assert(not ns.Auto.IsEnabled())
 SlashCmdList.BROCANTE("auto on"); assert(ns.Auto.IsEnabled())
 ns.Listings.RemoveAll()
+
+-- Threshold from the options: 1 expiration is enough
+ns.SetSetting("autoListThreshold", 1)
+inbox[1].sender = "Hôtel des ventes  "
+hooks.AutoLootMailItem(1)
+ns.Inventory.ScanNow()
+assert(ns.Listings.Get(wool.key), "listed after one expiration")
+ns.SetSetting("autoListThreshold", 2)
+ns.Listings.RemoveAll()
+
+-- Login alerts: an order to send (seller) and one to collect (buyer)
+local notices, sounds = {}, 0
+RaidWarningFrame = {}
+ChatTypeInfo = { RAID_WARNING = {} }
+function RaidNotice_AddMessage(_, text) notices[#notices + 1] = text end
+SOUNDKIT = { RAID_WARNING = 8959 }
+function PlaySound() sounds = sounds + 1 end
+BrocanteData = { version = 1, orders = {
+  { id = "41", seller = "Danetch-Ysondre", buyer = "Grokk-Ysondre", key = wool.key, link = link1, quantity = 1, price = 10000, status = "reserved" },
+  { id = "42", seller = "Grokk-Ysondre", buyer = "Danetch-Ysondre", key = wool.key, link = link1, quantity = 1, price = 10000, status = "sent" },
+  { id = "43", seller = "Grokk-Ysondre", buyer = "Danetch-Ysondre", key = wool.key, link = link1, quantity = 1, price = 10000, status = "reserved" },
+} }
+ns.Alerts.OnLogin()
+assert(#notices == 2 and sounds == 1, #notices)
+assert(notices[1]:find("1 commande") and notices[2]:find("arrivée"), notices[1])
+ns.SetSetting("orderAlert", "chat"); notices = {}
+ns.Alerts.OnLogin()
+assert(#notices == 0)
+BrocanteData = nil
 
 local types = {}
 for _, e in ipairs(BrocanteDB.events) do types[#types+1] = e.type end

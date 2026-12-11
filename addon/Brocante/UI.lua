@@ -302,6 +302,12 @@ local function CreateWindow()
     secondTab:SetPoint("LEFT", firstTab, "RIGHT", 2, 0)
     PanelTemplates_SetNumTabs(frame, 2)
 
+    local optionsButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    optionsButton:SetText(L.BTN_OPTIONS)
+    optionsButton:SetSize(optionsButton:GetFontString():GetStringWidth() + 30, 22)
+    optionsButton:SetPoint("TOPRIGHT", -14, -32)
+    optionsButton:SetScript("OnClick", function() ns.Options.Open() end)
+
     frame.unlistAllButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     frame.unlistAllButton:SetSize(110, 22)
     frame.unlistAllButton:SetPoint("BOTTOMRIGHT", -14, 8)
