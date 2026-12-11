@@ -8,8 +8,14 @@ const TEXTS = {
     introTitle: "Les objets qui dorment dans vos sacs, enfin vendus.",
     introLead: "Brocante met en relation les joueurs d'un même groupe de royaumes pour vendre et acheter par courrier contre remboursement les objets qui ne partent pas à l'hôtel des ventes.",
     step1Title: "Le vendeur met en vente dans le jeu", step1: "avec l'addon Brocante ; l'app compagnon publie ses annonces ici.",
-    step2Title: "L'acheteur commande ici", step2: "avec un de ses personnages du même groupe de royaumes et de la même faction.",
+    step2Title: "L'acheteur commande ici", step2: "avec un personnage sur le royaume et la faction du vendeur : un reroll suffit, sa banque de bataillon fera le reste.",
     step3Title: "Échange par courrier", step3: "le vendeur envoie l'objet contre remboursement, l'addon de l'acheteur vérifie avant de payer.",
+    bothFactions: "Toutes", allMarkets: "Tous les marchés", onlyReachable: "Seulement ce que je peux recevoir",
+    statListings: "objets en vente", statSellers: "vendeurs", statMarkets: "groupes de royaumes", statSales: "ventes conclues",
+    statGold: "or échangé",
+    needCharacter: "Il vous faut un personnage {faction} sur {realms}.",
+    loginToOrder: "Se connecter pour commander",
+    relogHint: "Après avoir créé un personnage, reconnectez-vous pour que Brocante le voie.",
     buyAs: "Acheter avec", market: "Marché", alliance: "Alliance", horde: "Horde",
     search: "Rechercher un objet…",
     colItem: "Objet", colQty: "Qté", colPrice: "Prix", colSeller: "Vendeur", colSeen: "Vu", colRole: "Rôle",
@@ -19,11 +25,10 @@ const TEXTS = {
     emptyOrders: "Aucune commande pour l'instant.",
     emptyListings: "Aucune annonce publiée. Mettez des objets en vente dans le jeu avec /broc : l'app compagnon les publiera.",
     listingsNote: "Vos annonces telles que le serveur les a reçues de l'app compagnon.",
-    noCharacters: "Aucun de vos personnages n'est rattaché à un groupe de royaumes connu. Reconnectez-vous pour actualiser la liste.",
     publicNote: "Connectez-vous pour commander avec un de vos personnages.",
     sales: "{n} vente(s)", unsent: "{n} non envoyée(s)", newSeller: "nouveau vendeur",
     confirmTitle: "Confirmer la commande",
-    confirmText: "{seller} aura 3 jours pour vous envoyer ce lot par courrier contre remboursement de {price}, à {buyer}. Votre addon vérifiera que le courrier correspond avant que vous payiez. Vous aurez ensuite 2 jours pour le récupérer.",
+    confirmText: "{seller} aura 3 jours pour envoyer ce lot à votre personnage par courrier contre remboursement de {price}. Votre addon vérifiera que le courrier correspond avant que vous payiez. Vous aurez ensuite 2 jours pour le récupérer.",
     confirmOrder: "Commander",
     ordered: "Commande passée. Le vendeur la verra à sa prochaine synchronisation.",
     cancelled: "Commande annulée.",
@@ -49,8 +54,14 @@ const TEXTS = {
     introTitle: "The items sleeping in your bags, finally sold.",
     introLead: "Brocante connects players of the same realm group to buy and sell by cash-on-delivery mail the items that never sell at the auction house.",
     step1Title: "The seller lists items in the game", step1: "with the Brocante addon; the companion app publishes the listings here.",
-    step2Title: "The buyer orders here", step2: "with one of their characters on the same realm group and faction.",
+    step2Title: "The buyer orders here", step2: "with a character on the seller's realm and faction: an alt is enough, the warband bank does the rest.",
     step3Title: "Exchange by mail", step3: "the seller sends the item cash on delivery, the buyer's addon checks it before paying.",
+    bothFactions: "Both", allMarkets: "All markets", onlyReachable: "Only what I can receive",
+    statListings: "items on sale", statSellers: "sellers", statMarkets: "realm groups", statSales: "completed sales",
+    statGold: "gold exchanged",
+    needCharacter: "You need a {faction} character on {realms}.",
+    loginToOrder: "Log in to order",
+    relogHint: "After creating a character, log in again so that Brocante sees it.",
     buyAs: "Buy with", market: "Market", alliance: "Alliance", horde: "Horde",
     search: "Search an item…",
     colItem: "Item", colQty: "Qty", colPrice: "Price", colSeller: "Seller", colSeen: "Seen", colRole: "Role",
@@ -60,11 +71,10 @@ const TEXTS = {
     emptyOrders: "No order yet.",
     emptyListings: "No published listing. List items in the game with /broc: the companion app will publish them.",
     listingsNote: "Your listings as the server received them from the companion app.",
-    noCharacters: "None of your characters belongs to a known realm group. Log in again to refresh the list.",
     publicNote: "Log in to order with one of your characters.",
     sales: "{n} sale(s)", unsent: "{n} never sent", newSeller: "new seller",
     confirmTitle: "Confirm the order",
-    confirmText: "{seller} will have 3 days to mail this lot cash on delivery for {price} to {buyer}. Your addon will check the mail matches before you pay. You will then have 2 days to collect it.",
+    confirmText: "{seller} will have 3 days to mail this lot to your character cash on delivery for {price}. Your addon will check the mail matches before you pay. You will then have 2 days to collect it.",
     confirmOrder: "Order",
     ordered: "Order placed. The seller will see it at their next synchronization.",
     cancelled: "Order cancelled.",
@@ -98,9 +108,9 @@ const PAGE = 50;
 const state = {
   me: null,             // { battletag, characters }
   markets: [],
-  buyerId: null,        // logged in: character used to shop
-  market: null,         // public: connected-realm id
-  faction: "HORDE",
+  market: "",           // connected-realm id, "" for all
+  faction: "",          // ALLIANCE | HORDE | "" for both
+  reachable: false,     // only listings one of my characters can receive
   search: "",
   offset: 0,
   view: "catalog",
@@ -206,55 +216,109 @@ function refreshTooltips() {
 }
 
 // --------------------------------------------------------------------------
+// Home: statistics and search with suggestions
+// --------------------------------------------------------------------------
+async function loadStats() {
+  try {
+    const st = await api("/api/stats");
+    const items = [
+      [st.listings.toLocaleString(LANG), t("statListings")],
+      [st.sellers.toLocaleString(LANG), t("statSellers")],
+      [st.markets.toLocaleString(LANG), t("statMarkets")],
+      [st.sales.toLocaleString(LANG), t("statSales")],
+      [`${Math.floor(st.gold / 10000).toLocaleString(LANG)} ${t("gold")}`, t("statGold")],
+    ];
+    $("#stats").replaceChildren(...items.map(([value, label]) => el("div", {}, el("dd", {}, value), el("dt", {}, label))));
+  } catch { /* statistics are optional */ }
+}
+
+const suggestBox = { items: [], index: -1, timer: null };
+
+function highlight(name, query) {
+  // Accent-insensitive match position, to underline what was typed.
+  const plain = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const i = plain(name).indexOf(plain(query));
+  if (!query || i < 0) return [name];
+  return [name.slice(0, i), el("mark", {}, name.slice(i, i + query.length)), name.slice(i + query.length)];
+}
+
+function renderSuggestions() {
+  const list = $("#suggestions");
+  const open = suggestBox.items.length > 0;
+  list.hidden = !open;
+  $("#search").setAttribute("aria-expanded", String(open));
+  list.replaceChildren(...suggestBox.items.map((s, i) => el("li", {
+    role: "option", "aria-selected": String(i === suggestBox.index),
+    onmousedown: (e) => { e.preventDefault(); pickSuggestion(i); },
+  }, el("span", {}, highlight(s.name, $("#search").value.trim())), el("span", { class: "count" }, String(s.count)))));
+}
+
+function closeSuggestions() {
+  suggestBox.items = [];
+  suggestBox.index = -1;
+  renderSuggestions();
+}
+
+function pickSuggestion(i) {
+  $("#search").value = suggestBox.items[i].name;
+  closeSuggestions();
+  runSearch();
+}
+
+function runSearch() {
+  state.search = $("#search").value.trim();
+  loadCatalog();
+}
+
+$("#search").addEventListener("input", () => {
+  clearTimeout(suggestBox.timer);
+  const text = $("#search").value.trim();
+  suggestBox.timer = setTimeout(async () => {
+    if (text.length < 2) { closeSuggestions(); runSearch(); return; }
+    try {
+      suggestBox.items = (await api(`/api/suggest?q=${encodeURIComponent(text)}`)).suggestions;
+    } catch { suggestBox.items = []; }
+    suggestBox.index = -1;
+    renderSuggestions();
+    runSearch();
+  }, 200);
+});
+
+$("#search").addEventListener("keydown", (e) => {
+  const n = suggestBox.items.length;
+  if (e.key === "ArrowDown" && n) { e.preventDefault(); suggestBox.index = (suggestBox.index + 1) % n; renderSuggestions(); }
+  else if (e.key === "ArrowUp" && n) { e.preventDefault(); suggestBox.index = (suggestBox.index - 1 + n) % n; renderSuggestions(); }
+  else if (e.key === "Enter") {
+    e.preventDefault();
+    clearTimeout(suggestBox.timer);
+    if (suggestBox.index >= 0) pickSuggestion(suggestBox.index);
+    else { closeSuggestions(); runSearch(); }
+  } else if (e.key === "Escape") closeSuggestions();
+});
+$("#search").addEventListener("blur", () => setTimeout(closeSuggestions, 100));
+
+// --------------------------------------------------------------------------
 // Catalog
 // --------------------------------------------------------------------------
-function shoppingCharacters() {
-  return (state.me?.characters ?? []).filter((c) => c.connectedRealmId && (c.faction === "ALLIANCE" || c.faction === "HORDE"));
+function marketName(connectedRealmId) {
+  const m = state.markets.find((x) => x.connectedRealmId === connectedRealmId);
+  return m ? m.realms.join(", ") : "?";
+}
+
+// My characters that can receive mail from this listing's seller.
+function receivers(entry) {
+  return (state.me?.characters ?? []).filter((c) => c.connectedRealmId === entry.connectedRealmId && c.faction === entry.faction);
 }
 
 function setupCatalogControls() {
-  const logged = !!state.me;
-  $("#buyer-wrap").hidden = !logged;
-  $("#market-wrap").hidden = logged;
-  $("#faction-wrap").hidden = logged;
-
-  if (logged) {
-    const select = $("#buyer");
-    select.replaceChildren();
-    const byRealm = new Map();
-    for (const c of shoppingCharacters()) {
-      if (!byRealm.has(c.realm)) byRealm.set(c.realm, []);
-      byRealm.get(c.realm).push(c);
-    }
-    for (const [realm, chars] of byRealm) {
-      const group = el("optgroup", { label: realm });
-      for (const c of chars) {
-        group.append(el("option", { value: c.id }, `${c.name} (${t(c.faction.toLowerCase())}${c.level ? `, ${c.level}` : ""})`));
-      }
-      select.append(group);
-    }
-    // Last character used, otherwise the one whose market has the most listings.
-    const saved = Number(localStorageGet("buyer"));
-    const listingsFor = (c) => {
-      const m = state.markets.find((x) => x.connectedRealmId === c.connectedRealmId);
-      return m ? (c.faction === "ALLIANCE" ? m.alliance : m.horde) : 0;
-    };
-    const best = [...shoppingCharacters()].sort((a, b) => listingsFor(b) - listingsFor(a))[0];
-    state.buyerId = shoppingCharacters().some((c) => c.id === saved) ? saved : best?.id ?? null;
-    if (state.buyerId) select.value = state.buyerId;
-  } else {
-    const select = $("#market");
-    select.replaceChildren(...state.markets.map((m) =>
-      el("option", { value: m.connectedRealmId }, m.realms.join(", ") + ` (${m.alliance + m.horde})`)));
-    // Start on the busiest market and faction.
-    const busiest = [...state.markets].sort((a, b) => (b.alliance + b.horde) - (a.alliance + a.horde))[0];
-    state.market = busiest?.connectedRealmId ?? null;
-    if (busiest) {
-      select.value = busiest.connectedRealmId;
-      state.faction = busiest.alliance > busiest.horde ? "ALLIANCE" : "HORDE";
-    }
-    updateFactionButtons();
-  }
+  const select = $("#market");
+  select.replaceChildren(
+    el("option", { value: "" }, t("allMarkets")),
+    ...state.markets.filter((m) => m.alliance + m.horde > 0)
+      .map((m) => el("option", { value: m.connectedRealmId }, `${m.realms.join(", ")} (${m.alliance + m.horde})`)));
+  select.value = state.market;
+  $("#reachable-wrap").hidden = !state.me;
+  updateFactionButtons();
 }
 
 function updateFactionButtons() {
@@ -271,34 +335,20 @@ function localStorageSet(key, value) {
 function catalogQuery() {
   const params = new URLSearchParams({ limit: PAGE, offset: state.offset });
   if (state.search) params.set("q", state.search);
-  if (state.me) {
-    if (!state.buyerId) return null;
-    params.set("buyer", state.buyerId);
-  } else {
-    if (!state.market) return null;
-    params.set("realm", state.market);
-    params.set("faction", state.faction);
-  }
+  if (state.market) params.set("realm", state.market);
+  if (state.faction) params.set("faction", state.faction);
   return `/api/catalog?${params}`;
 }
 
 async function loadCatalog(append = false) {
   if (!append) state.offset = 0;
   const tbody = $("#catalog-table tbody");
-  const query = catalogQuery();
-  $("#catalog-note").textContent = state.me
-    ? (shoppingCharacters().length ? "" : t("noCharacters"))
-    : t("publicNote");
-  if (!query) {
-    tbody.replaceChildren();
-    $("#catalog-empty").hidden = false;
-    $("#more").hidden = true;
-    return;
-  }
+  $("#catalog-note").textContent = state.me ? "" : t("publicNote");
   try {
-    const { entries } = await api(query);
+    const { entries } = await api(catalogQuery());
+    const shown = state.me && state.reachable ? entries.filter((e) => receivers(e).length > 0) : entries;
     if (!append) tbody.replaceChildren();
-    for (const e of entries) tbody.append(catalogRow(e));
+    for (const e of shown) tbody.append(catalogRow(e));
     $("#catalog-empty").hidden = tbody.children.length > 0;
     $("#more").hidden = entries.length < PAGE;
     refreshTooltips();
@@ -314,27 +364,38 @@ function reputation(e) {
   return el("span", { class: "sub" }, parts);
 }
 
+function actionCell(e) {
+  if (!state.me) return el("td", {}, el("a", { class: "button", href: "/auth/login" }, t("loginToOrder")));
+  if (receivers(e).length > 0) return el("td", {}, el("button", { class: "primary", onclick: () => confirmOrder(e) }, t("order")));
+  return el("td", {}, el("div", { class: "unreachable", title: t("relogHint") },
+    t("needCharacter", { faction: t(e.faction.toLowerCase()), realms: marketName(e.connectedRealmId) })));
+}
+
 function catalogRow(e) {
   return el("tr", {},
     itemCell(e),
     el("td", { class: "num" }, String(e.quantity)),
     el("td", { class: "num" }, money(e.price)),
-    el("td", {}, el("div", {}, `${e.seller}-${e.sellerRealm}`), reputation(e)),
+    el("td", {},
+      el("div", {}, `${e.seller}-${e.sellerRealm}`, el("span", { class: `faction faction-${e.faction}` }, t(e.faction.toLowerCase()))),
+      reputation(e)),
     el("td", { class: "sub" }, relative(e.lastSeen)),
-    el("td", {}, state.me ? el("button", { class: "primary", onclick: () => confirmOrder(e) }, t("order")) : null),
+    actionCell(e),
   );
 }
 
 let pendingOrder = null;
 
 function confirmOrder(entry) {
-  const buyer = shoppingCharacters().find((c) => c.id === state.buyerId);
   pendingOrder = entry;
+  const chars = receivers(entry);
+  const saved = Number(localStorageGet(`buyer.${entry.connectedRealmId}.${entry.faction}`));
+  const select = $("#confirm-buyer");
+  select.replaceChildren(...chars.map((c) => el("option", { value: c.id }, `${c.name}-${c.realm}${c.level ? ` (${c.level})` : ""}`)));
+  if (chars.some((c) => c.id === saved)) select.value = saved;
   $("#confirm-item").replaceChildren(
     el("span", { style: `color:${itemColor(entry.link)};font-weight:600` }, entry.name), ` × ${entry.quantity}`);
-  $("#confirm-text").textContent = t("confirmText", {
-    seller: `${entry.seller}-${entry.sellerRealm}`, price: moneyText(entry.price), buyer: buyer ? buyer.name : "",
-  });
+  $("#confirm-text").textContent = t("confirmText", { seller: `${entry.seller}-${entry.sellerRealm}`, price: moneyText(entry.price) });
   $("#confirm-error").textContent = "";
   $("#confirm").showModal();
 }
@@ -342,14 +403,15 @@ function confirmOrder(entry) {
 $("#confirm-ok").addEventListener("click", async (event) => {
   event.preventDefault();
   if (!pendingOrder) return;
+  const buyerId = Number($("#confirm-buyer").value);
   $("#confirm-ok").disabled = true;
   try {
-    await api("/api/orders", {
-      method: "POST", body: JSON.stringify({ listingId: pendingOrder.id, buyerCharacterId: state.buyerId }),
-    });
+    await api("/api/orders", { method: "POST", body: JSON.stringify({ listingId: pendingOrder.id, buyerCharacterId: buyerId }) });
+    localStorageSet(`buyer.${pendingOrder.connectedRealmId}.${pendingOrder.faction}`, buyerId);
     $("#confirm").close();
     toast(t("ordered"));
     loadCatalog();
+    loadStats();
   } catch (err) {
     $("#confirm-error").textContent = errorText(err.message);
   } finally {
@@ -432,22 +494,13 @@ function show(view) {
 }
 
 document.querySelectorAll("#nav button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
-$("#buyer").addEventListener("change", (e) => {
-  state.buyerId = Number(e.target.value);
-  localStorageSet("buyer", state.buyerId);
-  loadCatalog();
-});
-$("#market").addEventListener("change", (e) => { state.market = Number(e.target.value); loadCatalog(); });
+$("#market").addEventListener("change", (e) => { state.market = e.target.value; loadCatalog(); });
+$("#reachable").addEventListener("change", (e) => { state.reachable = e.target.checked; loadCatalog(); });
 document.querySelectorAll("#faction-wrap button").forEach((b) => b.addEventListener("click", () => {
   state.faction = b.dataset.faction;
   updateFactionButtons();
   loadCatalog();
 }));
-let searchTimer;
-$("#search").addEventListener("input", (e) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { state.search = e.target.value.trim(); loadCatalog(); }, 300);
-});
 $("#more").addEventListener("click", () => { state.offset += PAGE; loadCatalog(true); });
 $("#logout").addEventListener("click", async () => {
   await api("/auth/logout", { method: "POST" }).catch(() => {});
@@ -465,9 +518,11 @@ async function start() {
   $("#logout").hidden = !logged;
   $("#nav").hidden = !logged;
   $("#intro").hidden = logged;
+  $("#steps").hidden = logged;
   $("#battletag").textContent = state.me?.battletag ?? "";
   state.markets = (await api("/api/markets").catch(() => ({ markets: [] }))).markets;
   setupCatalogControls();
+  loadStats();
   show("catalog");
 }
 

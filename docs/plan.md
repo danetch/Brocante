@@ -165,6 +165,10 @@ requested ──► reserved ──► sent ──► paid
 4. ✅ Commande avec confirmation (délais d'envoi et de paiement expliqués), « Mes commandes » (statut, échéance,
    annulation), « Mes annonces » telles que publiées par l'app.
 5. ✅ Français / anglais selon le navigateur.
+6. ✅ Catalogue de tous les marchés (filtres marché / faction facultatifs) : chaque annonce indique si l'un de mes
+   personnages peut la recevoir, sinon quel personnage créer (un reroll + la banque de bataillon suffisent).
+7. ✅ Page d'accueil : grande barre de recherche avec suggestions, statistiques (objets en vente, vendeurs,
+   groupes de royaumes, ventes conclues, or échangé).
 
 ### Phase 5 — Bêta fermée
 - Test complet avec la guilde sur un seul groupe de royaumes.

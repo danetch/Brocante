@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { authMiddleware, authRoutes, requireUser } from "./auth";
 import { type AppEnv, type Deps, defaultDeps } from "./env";
-import { cancelOrder, catalog, markets, myCharacters, myListings, myOrders, placeOrder } from "./market";
+import { cancelOrder, catalog, markets, myCharacters, myListings, myOrders, placeOrder, stats, suggest } from "./market";
 import { sync } from "./sync";
 import { HttpError } from "./util";
 
@@ -42,31 +42,31 @@ export function createApp(deps: Deps = defaultDeps) {
     // --- Markets and catalog -----------------------------------------------
     app.get("/api/markets", async (c) => c.json({ markets: await markets(c.env, deps) }));
 
-    // Either ?buyer=<characterId> (logged in: that character's market, without own listings)
-    // or ?realm=<connectedRealmId>&faction=ALLIANCE|HORDE (public browsing).
+    // Every market by default; ?realm=<connectedRealmId> and ?faction=ALLIANCE|HORDE narrow it down.
+    // Logged-in users do not see their own listings.
     app.get("/api/catalog", async (c) => {
         const user = c.get("user");
-        let connectedRealmId: number;
-        let faction: string;
-        const buyerParam = c.req.query("buyer");
-        if (buyerParam) {
-            if (!user) throw new HttpError(401, "not_logged_in");
-            const buyer = (await myCharacters(c.env, user.id)).find((ch) => ch.id === Number(buyerParam));
-            if (!buyer || buyer.connectedRealmId === null) throw new HttpError(403, "not_your_character");
-            connectedRealmId = buyer.connectedRealmId;
-            faction = buyer.faction;
-        } else {
-            connectedRealmId = intParam(c.req.query("realm"), "realm");
-            faction = (c.req.query("faction") ?? "").toUpperCase();
-            if (faction !== "ALLIANCE" && faction !== "HORDE") throw new HttpError(400, "bad_faction");
-        }
+        const realm = c.req.query("realm");
+        const connectedRealmId = realm ? intParam(realm, "realm") : undefined;
+        const factionParam = (c.req.query("faction") ?? "").toUpperCase();
+        if (factionParam && factionParam !== "ALLIANCE" && factionParam !== "HORDE") throw new HttpError(400, "bad_faction");
         const limit = Math.min(Math.max(Number(c.req.query("limit")) || 50, 1), 100);
         const offset = Math.max(Number(c.req.query("offset")) || 0, 0);
         const search = (c.req.query("q") ?? "").trim().slice(0, 64) || undefined;
         const entries = await catalog(c.env, deps, {
-            connectedRealmId, faction, search, limit, offset, excludeUserId: user?.id,
+            connectedRealmId, faction: factionParam || undefined, search, limit, offset, excludeUserId: user?.id,
         });
-        return c.json({ connectedRealmId, faction, entries });
+        return c.json({ entries });
+    });
+
+    app.get("/api/suggest", async (c) => {
+        const text = (c.req.query("q") ?? "").slice(0, 64);
+        return c.json({ suggestions: await suggest(c.env, deps, text) });
+    });
+
+    app.get("/api/stats", async (c) => {
+        c.header("Cache-Control", "public, max-age=60");
+        return c.json(await stats(c.env, deps));
     });
 
     // --- Orders -------------------------------------------------------------

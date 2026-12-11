@@ -26,29 +26,37 @@
   </header>
 
   <main>
-    <section id="intro" hidden>
-      <h1 data-t="introTitle"></h1>
-      <p class="lead" data-t="introLead"></p>
-      <ol class="steps">
-        <li><strong data-t="step1Title"></strong><span data-t="step1"></span></li>
-        <li><strong data-t="step2Title"></strong><span data-t="step2"></span></li>
-        <li><strong data-t="step3Title"></strong><span data-t="step3"></span></li>
-      </ol>
-    </section>
-
     <section id="view-catalog" class="view">
+      <div class="hero">
+        <div id="intro" hidden>
+          <h1 data-t="introTitle"></h1>
+          <p class="lead" data-t="introLead"></p>
+        </div>
+        <div class="searchbox">
+          <input id="search" type="search" autocomplete="off" spellcheck="false" data-t-placeholder="search"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+          <ul id="suggestions" role="listbox" hidden></ul>
+        </div>
+        <dl id="stats" class="stats"></dl>
+        <ol id="steps" class="steps" hidden>
+          <li><strong data-t="step1Title"></strong><span data-t="step1"></span></li>
+          <li><strong data-t="step2Title"></strong><span data-t="step2"></span></li>
+          <li><strong data-t="step3Title"></strong><span data-t="step3"></span></li>
+        </ol>
+      </div>
+
       <div class="toolbar">
-        <label id="buyer-wrap" hidden><span data-t="buyAs"></span>
-          <select id="buyer"></select>
-        </label>
-        <label id="market-wrap" hidden><span data-t="market"></span>
+        <label><span data-t="market"></span>
           <select id="market"></select>
         </label>
-        <div id="faction-wrap" class="segmented" hidden>
+        <div id="faction-wrap" class="segmented">
+          <button data-faction="" data-t="bothFactions"></button>
           <button data-faction="ALLIANCE" data-t="alliance"></button>
           <button data-faction="HORDE" data-t="horde"></button>
         </div>
-        <input id="search" type="search" autocomplete="off" data-t-placeholder="search">
+        <label id="reachable-wrap" class="check" hidden>
+          <input type="checkbox" id="reachable"> <span data-t="onlyReachable"></span>
+        </label>
       </div>
       <p id="catalog-note" class="note"></p>
       <table class="items" id="catalog-table">
@@ -92,6 +100,7 @@
     <form method="dialog">
       <h3 data-t="confirmTitle"></h3>
       <p id="confirm-item" class="confirm-item"></p>
+      <label class="field"><span data-t="buyAs"></span> <select id="confirm-buyer"></select></label>
       <p id="confirm-text"></p>
       <p id="confirm-error" class="error"></p>
       <div class="actions">

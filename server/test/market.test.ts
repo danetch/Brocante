@@ -100,16 +100,20 @@ describe("Brocante server", () => {
         expect((await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [{ key: "x" }] }]))).status).toBe(400);
     });
 
-    it("shows a market to the characters that can receive its mail only", async () => {
+    it("shows every market, with filters, and tells where each listing is", async () => {
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(SWORD_KEY, SWORD, 1, 2_000_000)] }]));
         const grokk = buyerChars.find((c) => c.name === "Grokk")!;   // Horde, Ysondre: same market
         const elune = buyerChars.find((c) => c.name === "Elune")!;   // Alliance: other faction
 
-        const same = await buyer.get(`/api/catalog?buyer=${grokk.id}`);
+        const all = await buyer.get("/api/catalog");
+        expect(all.body.entries).toHaveLength(1);
+        expect(all.body.entries[0]).toMatchObject({ connectedRealmId: 1335, faction: "HORDE", sellerRealm: "Ysondre" });
+
+        const same = await buyer.get(`/api/catalog?realm=1335&faction=HORDE`);
         expect(same.body.entries).toHaveLength(1);
         expect(same.body.entries[0]).toMatchObject({ name: "Épée de test", seller: "Lofo", price: 2_000_000, sellerCompleted: 0 });
 
-        const other = await buyer.get(`/api/catalog?buyer=${elune.id}`);
+        const other = await buyer.get(`/api/catalog?realm=1335&faction=ALLIANCE`);
         expect(other.body.entries).toHaveLength(0);
 
         // Public browsing, and search.
@@ -119,13 +123,13 @@ describe("Brocante server", () => {
         // The seller does not see his own listings when shopping.
         const sellerChars = (await seller.get("/api/me")).body.characters;
         const lofo = sellerChars.find((c: any) => c.name === "Lofo");
-        expect((await seller.get(`/api/catalog?buyer=${lofo.id}`)).body.entries).toHaveLength(0);
+        expect((await seller.get("/api/catalog")).body.entries).toHaveLength(0);
     });
 
     it("runs a whole sale: order, shipping, payment", async () => {
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(SWORD_KEY, SWORD, 1, 2_000_000)] }]));
         const grokk = buyerChars.find((c) => c.name === "Grokk")!;
-        const entry = (await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries[0];
+        const entry = (await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries[0];
 
         // Elune (Alliance) cannot buy from a Horde seller; Grokk can, once.
         const elune = buyerChars.find((c) => c.name === "Elune")!;
@@ -133,7 +137,7 @@ describe("Brocante server", () => {
         const placed = await buyer.post("/api/orders", { listingId: entry.id, buyerCharacterId: grokk.id });
         expect(placed.status).toBe(201);
         expect((await buyer.post("/api/orders", { listingId: entry.id, buyerCharacterId: grokk.id })).status).toBe(409);
-        expect((await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries).toHaveLength(0);
+        expect((await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries).toHaveLength(0);
 
         // Both addons receive the order through their app.
         const forSeller = await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(SWORD_KEY, SWORD, 1, 2_000_000)] }]));
@@ -180,7 +184,7 @@ describe("Brocante server", () => {
     it("ignores order events from the wrong character", async () => {
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(SWORD_KEY, SWORD, 1, 2_000_000)] }]));
         const grokk = buyerChars.find((c) => c.name === "Grokk")!;
-        const entry = (await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries[0];
+        const entry = (await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries[0];
         const { id } = (await buyer.post("/api/orders", { listingId: entry.id, buyerCharacterId: grokk.id })).body;
         // The buyer claims the order was sent: not his role.
         await buyer.post("/api/sync", syncBody([], [{ id: 1, type: "order_sent", character: "Grokk-Ysondre", orderId: String(id) }]));
@@ -191,11 +195,11 @@ describe("Brocante server", () => {
     it("puts the listing back on sale when an order is cancelled or not sent in time", async () => {
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(SWORD_KEY, SWORD, 1, 2_000_000)] }]));
         const grokk = buyerChars.find((c) => c.name === "Grokk")!;
-        const entry = (await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries[0];
+        const entry = (await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries[0];
 
         const first = (await buyer.post("/api/orders", { listingId: entry.id, buyerCharacterId: grokk.id })).body;
         expect((await buyer.post(`/api/orders/${first.id}/cancel`)).status).toBe(200);
-        expect((await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries).toHaveLength(1);
+        expect((await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries).toHaveLength(1);
 
         const second = (await buyer.post("/api/orders", { listingId: entry.id, buyerCharacterId: grokk.id })).body;
         t.clock.now += 72 * 3600 + 1;
@@ -205,7 +209,7 @@ describe("Brocante server", () => {
         expect(result.expiredOrders).toBe(1);
         const order = await env.DB.prepare("SELECT status FROM orders WHERE id = ?").bind(second.id).first();
         expect(order).toEqual({ status: "expired" });
-        const back = (await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries;
+        const back = (await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries;
         expect(back).toHaveLength(1);
         expect(back[0].sellerExpired).toBe(1); // shows in the seller's reputation
     });
@@ -213,7 +217,7 @@ describe("Brocante server", () => {
     it("handles an unpaid mail coming back", async () => {
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(WOOL_KEY, WOOL, 20, 50000)] }]));
         const grokk = buyerChars.find((c) => c.name === "Grokk")!;
-        const entry = (await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries[0];
+        const entry = (await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries[0];
         const { id } = (await buyer.post("/api/orders", { listingId: entry.id, buyerCharacterId: grokk.id })).body;
         const orderId = String(id);
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(WOOL_KEY, WOOL, 20, 50000, "shipped")] }],
@@ -224,7 +228,18 @@ describe("Brocante server", () => {
 
         // Once taken back from the mailbox, the addon lists it as active again.
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(WOOL_KEY, WOOL, 20, 50000)] }]));
-        expect((await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries).toHaveLength(1);
+        expect((await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries).toHaveLength(1);
+    });
+
+    it("suggests item names and computes statistics", async () => {
+        await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [
+            listing(WOOL_KEY, WOOL, 20, 50000), listing(SWORD_KEY, SWORD, 1, 2_000_000)] }]));
+        const res = await t.request("/api/suggest?q=etof");
+        expect(((await res.json()) as any).suggestions).toEqual([{ name: "Étoffe de laine", count: 1 }]);
+        expect(((await (await t.request("/api/suggest?q=e")).json()) as any).suggestions).toEqual([]);
+
+        const stats = (await (await t.request("/api/stats")).json()) as any;
+        expect(stats).toEqual({ listings: 2, items: 2, sellers: 1, markets: 1, sales: 0, gold: 0, openOrders: 0 });
     });
 
     it("lists markets publicly and the seller's own listings", async () => {
@@ -245,8 +260,8 @@ describe("Brocante server", () => {
         t.clock.now += 15 * 86400;
         expect((await runMaintenance(env, t.clock.now)).staleListings).toBe(1);
         const grokk = buyerChars.find((c) => c.name === "Grokk")!;
-        expect((await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries).toHaveLength(0);
+        expect((await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries).toHaveLength(0);
         await seller.post("/api/sync", syncBody([{ key: "Lofo-Ysondre", listings: [listing(WOOL_KEY, WOOL, 20, 50000)] }]));
-        expect((await buyer.get(`/api/catalog?buyer=${grokk.id}`)).body.entries).toHaveLength(1);
+        expect((await buyer.get(`/api/catalog?realm=1335&faction=HORDE`)).body.entries).toHaveLength(1);
     });
 });

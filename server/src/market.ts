@@ -27,8 +27,8 @@ export async function myCharacters(env: Env, userId: number): Promise<MyCharacte
 }
 
 export interface CatalogQuery {
-    connectedRealmId: number;
-    faction: string;
+    connectedRealmId?: number;  // all markets when absent
+    faction?: string;           // ALLIANCE | HORDE, both when absent
     search?: string;
     excludeUserId?: number;
     limit: number;
@@ -45,15 +45,26 @@ export interface CatalogEntry {
     price: number;
     seller: string;
     sellerRealm: string;
+    connectedRealmId: number;
+    faction: string;
     lastSeen: number;
     sellerCompleted: number;   // orders completed as a seller
     sellerExpired: number;     // orders the seller never sent
 }
 
-// Active listings of one market (connected-realm group x faction).
+// Active listings, on every market or filtered by market and faction. Anyone can buy from any
+// market by creating a character there: the site tells which listings the buyer can receive.
 export async function catalog(env: Env, deps: Deps, q: CatalogQuery): Promise<CatalogEntry[]> {
-    const conditions = ["l.status = 'active'", "l.last_seen >= ?", "c.connected_realm_id = ?", "c.faction = ?"];
-    const params: unknown[] = [deps.now() - STALE_AFTER, q.connectedRealmId, q.faction];
+    const conditions = ["l.status = 'active'", "l.last_seen >= ?", "c.connected_realm_id IS NOT NULL"];
+    const params: unknown[] = [deps.now() - STALE_AFTER];
+    if (q.connectedRealmId) {
+        conditions.push("c.connected_realm_id = ?");
+        params.push(q.connectedRealmId);
+    }
+    if (q.faction) {
+        conditions.push("c.faction = ?");
+        params.push(q.faction);
+    }
     const search = q.search ? normalize(q.search) : "";
     if (search) {
         // Normalized text contains letters and digits only: no LIKE wildcard to escape.
@@ -67,6 +78,7 @@ export async function catalog(env: Env, deps: Deps, q: CatalogQuery): Promise<Ca
     params.push(q.limit, q.offset);
     const rows = await env.DB.prepare(
         `SELECT l.id, l.item_id, l.item_key, l.link, l.name, l.quantity, l.price, l.last_seen, c.name AS seller, c.realm_name,
+            c.connected_realm_id, c.faction,
             (SELECT COUNT(*) FROM orders o JOIN characters sc ON sc.id = o.seller_character_id
               WHERE sc.user_id = c.user_id AND o.status = 'completed') AS completed,
             (SELECT COUNT(*) FROM orders o JOIN characters sc ON sc.id = o.seller_character_id
@@ -77,13 +89,58 @@ export async function catalog(env: Env, deps: Deps, q: CatalogQuery): Promise<Ca
          LIMIT ? OFFSET ?`,
     ).bind(...params).all<{
         id: number; item_id: number | null; item_key: string; link: string; name: string; quantity: number; price: number;
-        last_seen: number; seller: string; realm_name: string; completed: number; expired: number;
+        last_seen: number; seller: string; realm_name: string; connected_realm_id: number; faction: string;
+        completed: number; expired: number;
     }>();
     return rows.results.map((r) => ({
         id: r.id, itemId: r.item_id, itemKey: r.item_key, link: r.link, name: r.name, quantity: r.quantity, price: r.price,
-        seller: r.seller, sellerRealm: r.realm_name, lastSeen: r.last_seen,
-        sellerCompleted: r.completed, sellerExpired: r.expired,
+        seller: r.seller, sellerRealm: r.realm_name, connectedRealmId: r.connected_realm_id, faction: r.faction,
+        lastSeen: r.last_seen, sellerCompleted: r.completed, sellerExpired: r.expired,
     }));
+}
+
+// Item names for the search box, most offered first; names starting with the text come first.
+export async function suggest(env: Env, deps: Deps, text: string): Promise<{ name: string; count: number }[]> {
+    const search = normalize(text);
+    if (search.length < 2) return [];
+    const rows = await env.DB.prepare(
+        `SELECT l.name, COUNT(*) AS n, MAX(l.search_name LIKE ?) AS prefix
+         FROM listings l
+         WHERE l.status = 'active' AND l.last_seen >= ? AND l.search_name LIKE ?
+         GROUP BY l.name
+         ORDER BY prefix DESC, n DESC, l.name COLLATE NOCASE
+         LIMIT 8`,
+    ).bind(`${search}%`, deps.now() - STALE_AFTER, `%${search}%`).all<{ name: string; n: number }>();
+    return rows.results.map((r) => ({ name: r.name, count: r.n }));
+}
+
+export interface Stats {
+    listings: number;        // active listings
+    items: number;           // distinct items on sale
+    sellers: number;         // accounts with active listings
+    markets: number;         // connected-realm groups with active listings
+    sales: number;           // completed orders
+    gold: number;            // copper exchanged through completed orders
+    openOrders: number;      // reserved or in the mail
+}
+
+export async function stats(env: Env, deps: Deps): Promise<Stats> {
+    const fresh = deps.now() - STALE_AFTER;
+    const listings = await env.DB.prepare(
+        `SELECT COUNT(*) AS listings, COUNT(DISTINCT l.item_key) AS items, COUNT(DISTINCT c.user_id) AS sellers,
+                COUNT(DISTINCT c.connected_realm_id) AS markets
+         FROM listings l JOIN characters c ON c.id = l.character_id
+         WHERE l.status = 'active' AND l.last_seen >= ?`,
+    ).bind(fresh).first<{ listings: number; items: number; sellers: number; markets: number }>();
+    const orders = await env.DB.prepare(
+        `SELECT SUM(status = 'completed') AS sales, COALESCE(SUM(CASE WHEN status = 'completed' THEN price END), 0) AS gold,
+                SUM(status IN ('reserved', 'sent', 'paid')) AS open
+         FROM orders`,
+    ).first<{ sales: number | null; gold: number; open: number | null }>();
+    return {
+        listings: listings?.listings ?? 0, items: listings?.items ?? 0, sellers: listings?.sellers ?? 0,
+        markets: listings?.markets ?? 0, sales: orders?.sales ?? 0, gold: orders?.gold ?? 0, openOrders: orders?.open ?? 0,
+    };
 }
 
 // ----------------------------------------------------------------------------
