@@ -1,10 +1,17 @@
 name: Release
 
-# Publishes a GitHub release when a tag such as v0.1.0-beta1 is pushed.
+# Publishes a GitHub release, either when a tag such as v0.1.0-beta1 is pushed,
+# or by hand from Actions > Release > Run workflow (the tag is then created).
 # The release carries the Windows installer of the app and a zip of the addon.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Tag de la release, par ex. v0.1.0-beta1"
+        required: true
+        default: v0.1.0-beta1
 
 permissions:
   contents: write
@@ -17,6 +24,7 @@ jobs:
         working-directory: companion
     env:
       BROCANTE_SERVER: ${{ vars.BROCANTE_SERVER }}
+      TAG: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,7 +43,7 @@ jobs:
         shell: pwsh
         working-directory: .
         run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
+          $version = $env:TAG.TrimStart("v")
           New-Item -ItemType Directory -Force dist/addon | Out-Null
           Copy-Item -Recurse addon/Brocante dist/addon/Brocante
           Copy-Item -Recurse addon-data/Brocante_Data dist/addon/Brocante_Data
@@ -48,7 +56,10 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          tag_name: ${{ env.TAG }}
+          name: Brocante ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ contains(env.TAG, '-') }}
           files: |
             dist/*.exe
             dist/*.zip
