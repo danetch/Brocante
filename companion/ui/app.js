@@ -23,6 +23,8 @@ const TEXTS = {
     addonError: "Impossible d'installer l'addon : {error}",
     installAddon: "Installer et mettre à jour l'addon Brocante automatiquement",
     appVersion: "Version {version}",
+    outdated: "Cette version de l'app ({version}) n'est plus acceptée par le serveur (minimum {min}). Installez la nouvelle version pour reprendre la synchronisation.",
+    update: "Mettre à jour",
     accounts: "Comptes avec des données Brocante : {list}",
     noAccounts: "Pas encore de données Brocante : lancez le jeu avec l'addon, puis déconnectez-vous ou tapez /reload.",
     sync: "Synchronisation",
@@ -59,6 +61,8 @@ const TEXTS = {
     addonError: "Could not install the addon: {error}",
     installAddon: "Install and update the Brocante addon automatically",
     appVersion: "Version {version}",
+    outdated: "This version of the app ({version}) is no longer accepted by the server (minimum {min}). Install the new version to resume synchronization.",
+    update: "Update",
     accounts: "Accounts with Brocante data: {list}",
     noAccounts: "No Brocante data yet: start the game with the addon, then log out or type /reload.",
     sync: "Synchronization",
@@ -107,7 +111,9 @@ function render(s) {
     : s.lastSync ? tr("lastSync", { time: new Date(s.lastSync * 1000).toLocaleString(lang), orders: s.orders })
     : tr("never");
   $("sync-now").disabled = !s.loggedIn || s.syncing;
-  $("sync-error").textContent = s.lastError ?? "";
+  $("sync-error").textContent = s.outdated ? "" : (s.lastError ?? "");
+  $("outdated").hidden = !s.outdated;
+  $("outdated-text").textContent = s.outdated ? tr("outdated", { version: s.appVersion, min: s.outdated }) : "";
   $("unknown").textContent = s.unknownCharacters.length ? tr("unknown", { list: s.unknownCharacters.join(", ") }) : "";
 
   $("autostart").checked = s.autostart;
@@ -144,6 +150,7 @@ $("login").addEventListener("click", async () => {
 $("logout").addEventListener("click", () => call("logout"));
 $("sync-now").addEventListener("click", () => invoke("sync_now"));
 $("open-site").addEventListener("click", () => invoke("open_site"));
+$("update").addEventListener("click", () => invoke("open_update"));
 $("autostart").addEventListener("change", (e) => call("set_autostart", { enabled: e.target.checked }));
 $("notifications").addEventListener("change", (e) => call("set_notifications", { enabled: e.target.checked }));
 $("install-addon").addEventListener("change", (e) => call("set_install_addon", { enabled: e.target.checked }));

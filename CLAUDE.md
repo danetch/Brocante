@@ -54,6 +54,8 @@ courrier contre remboursement (COD). Uniquement de l'or du jeu, jamais d'argent 
 Une seule version pour l'app et l'addon : `companion/Cargo.toml` et `## Version` des deux `.toc` (vérifié par
 `companion/src-tauri/build.rs`). Le tag de release doit être `v<version>` ou `v<version>-suffixe` (ex. `v0.1.0-beta2`).
 L'app installe l'addon embarqué si celui en place est plus ancien ; une copie de même version n'est pas écrasée.
+Pour obliger les joueurs à mettre l'app à jour : `MIN_APP_VERSION` dans `server/wrangler.jsonc` (le push déploie) ;
+le serveur répond 426 aux apps plus anciennes (version lue dans le User-Agent `BrocanteCompanion/<version>`).
 
 ## Commits
 Auteur `danetch <danetch@users.noreply.github.com>`, messages en français, terminés par la ligne

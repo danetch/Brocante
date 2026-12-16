@@ -5,6 +5,7 @@ export interface Env {
     BNET_CLIENT_ID: string;
     BNET_CLIENT_SECRET: string;
     HASH_SECRET: string;   // key for hashing Battle.net ids
+    MIN_APP_VERSION?: string; // older companion apps are asked to update (426)
 }
 
 // External dependencies, replaceable in tests.

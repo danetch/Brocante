@@ -120,6 +120,14 @@ async fn reports_an_expired_session() {
 }
 
 #[tokio::test]
+async fn reports_an_outdated_app() {
+    let (_tmp, wow) = game_dir(SAVED);
+    let (url, _) = fake_server(426, json!({"error": "app_outdated", "minVersion": "9.0.0"})).await;
+    let err = sync_once(&Api::new(&url), "t", Some(&wow), &mut SyncState::default(), false).await.unwrap_err();
+    assert!(matches!(err, SyncError::Api(ApiError::Outdated { min_version }) if min_version == "9.0.0"));
+}
+
+#[tokio::test]
 async fn needs_the_game_folder() {
     let err = sync_once(&Api::new("http://127.0.0.1:9"), "t", None, &mut SyncState::default(), false).await.unwrap_err();
     assert!(matches!(err, SyncError::NoWowDir));

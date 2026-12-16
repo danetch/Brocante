@@ -24,7 +24,9 @@
   "triggers": { "crons": ["*/15 * * * *"] },
   "vars": {
     "REGION": "eu",
-    "PUBLIC_URL": "https://brocante.danetcherry.workers.dev"
+    "PUBLIC_URL": "https://brocante.danetcherry.workers.dev",
+    // Companion apps older than this are refused (426) and asked to update.
+    "MIN_APP_VERSION": "0.1.0"
   }
   // Secrets (wrangler secret put ...): BNET_CLIENT_ID, BNET_CLIENT_SECRET, HASH_SECRET
 }

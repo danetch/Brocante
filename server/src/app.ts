@@ -3,7 +3,7 @@ import { authMiddleware, authRoutes, requireUser } from "./auth";
 import { type AppEnv, type Deps, defaultDeps } from "./env";
 import { cancelOrder, catalog, markets, myCharacters, myListings, myOrders, placeOrder, stats, suggest } from "./market";
 import { sync } from "./sync";
-import { HttpError } from "./util";
+import { HttpError, appVersion, compareVersions } from "./util";
 
 function intParam(value: string | undefined, name: string): number {
     const n = Number(value);
@@ -18,6 +18,17 @@ export function createApp(deps: Deps = defaultDeps) {
         if (err instanceof HttpError) return c.json({ error: err.code }, err.status as 400);
         console.error(err);
         return c.json({ error: "internal_error" }, 500);
+    });
+
+    // Companion apps older than MIN_APP_VERSION are refused with 426 and asked to update
+    // (their version is in the User-Agent). Browsers are not concerned.
+    app.use("/api/*", async (c, next) => {
+        const version = appVersion(c.req.header("User-Agent"));
+        const min = c.env.MIN_APP_VERSION;
+        if (version && min && compareVersions(version, min) < 0) {
+            return c.json({ error: "app_outdated", minVersion: min }, 426);
+        }
+        await next();
     });
 
     app.use("*", authMiddleware(deps));

@@ -141,8 +141,10 @@ requested ──► reserved ──► sent ──► paid
    `Data.lua` réécrit seulement s'il change (écriture atomique).
 6. ✅ Icône dans la zone de notification (état, synchroniser, site, réglages, quitter), démarrage avec Windows.
 7. [ ] Paquet MSIX et publication sur le Microsoft Store (mises à jour de l'app automatiques par le Store).
-8. [ ] Contrôle de version : l'app envoie sa version à chaque synchro ; le serveur peut répondre « trop ancienne »,
-   l'app invite alors à la mettre à jour.
+8. ✅ Contrôle de version : l'app envoie sa version dans son User-Agent (`BrocanteCompanion/<version>`) ; le serveur
+   refuse les versions inférieures à `MIN_APP_VERSION` (`server/wrangler.jsonc`) avec un code 426 ; l'app arrête
+   de synchroniser, prévient une fois (notification), affiche un bandeau « Mettre à jour » (page des releases GitHub
+   en attendant le Store) et réessaie toutes les 5 min.
 9. ✅ L'app installe et met à jour l'addon elle-même (pas de CurseForge / Wago) : les fichiers des deux addons
    sont embarqués dans l'app à la compilation, une seule version pour les deux (`companion/Cargo.toml` = `## Version`
    des `.toc`, vérifié à la compilation et par le workflow Release). Installation dans `Interface/AddOns` via un dossier
@@ -195,10 +197,9 @@ requested ──► reserved ──► sent ──► paid
 ## Prochaines étapes (dans l'ordre)
 1. Test réel à deux comptes avec un membre de la guilde (release `v0.1.0-beta1`), puis relire les SavedVariables
    pour vérifier l'enchaînement commande → envoi → paiement.
-2. Phase 2.8 : contrôle de version app ↔ serveur.
-3. Phase 2.7 : paquet MSIX et Microsoft Store (compte Partner Center individuel gratuit à créer par danetch).
-4. Phase 3.8 : limitation de débit.
-5. Phase 5 : bêta avec la guilde, puis décisions ci-dessous.
+2. Phase 2.7 : paquet MSIX et Microsoft Store (compte Partner Center individuel gratuit à créer par danetch).
+3. Phase 3.8 : limitation de débit.
+4. Phase 5 : bêta avec la guilde, puis décisions ci-dessous.
 
 ## À décider pendant la bêta
 - Sanctions automatiques : limiter les acheteurs aux impayés répétés (par ex. 2 en 30 jours → une seule commande

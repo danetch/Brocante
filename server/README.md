@@ -51,6 +51,10 @@ L'identifiant Battle.net n'est conservé que sous forme de hachage avec clé.
 Le site utilise un cookie (requêtes modifiantes acceptées seulement depuis son origine),
 l'app un jeton `Authorization: Bearer`.
 
+**Version de l'app** : l'app compagnon s'annonce avec le User-Agent `BrocanteCompanion/<version>`. Si cette version
+est inférieure à `MIN_APP_VERSION` (`wrangler.jsonc`), toute route `/api/*` répond `426 {"error": "app_outdated",
+"minVersion": "…"}` et l'app invite le joueur à la mettre à jour. Le site n'est pas concerné.
+
 ## API
 
 | Route | Rôle |

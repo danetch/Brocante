@@ -36,6 +36,8 @@ const KEYRING_SERVICE: &str = "Brocante";
 const BACKGROUND_FLAG: &str = "--background";
 /// Version of the app, and of the addon it carries.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Where to get a newer app when the server refuses this one (the Microsoft Store page, later).
+const UPDATE_URL: &str = "https://github.com/danetch/Brocante/releases/latest";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -77,6 +79,8 @@ struct Status {
     /// Set when the installed addon is newer than the app's and was left alone.
     addon_newer: bool,
     addon_error: Option<String>,
+    /// Set when the server refuses this version: the minimum version it accepts.
+    outdated: Option<String>,
     accounts: Vec<String>,
     syncing: bool,
     last_sync: Option<i64>,
@@ -99,6 +103,7 @@ struct Inner {
     unknown_characters: Vec<String>,
     addon_newer: bool,
     addon_error: Option<String>,
+    outdated: Option<String>,
 }
 
 struct Shared {
@@ -169,6 +174,7 @@ impl Shared {
             install_addon: inner.config.install_addon,
             addon_newer: inner.addon_newer,
             addon_error: inner.addon_error.clone(),
+            outdated: inner.outdated.clone(),
             accounts: retail.as_deref().map(wow::accounts).unwrap_or_default().into_iter().map(|a| a.name).collect(),
             syncing: inner.syncing,
             last_sync: inner.last_sync,
@@ -196,7 +202,9 @@ fn publish(app: &AppHandle) {
 }
 
 fn status_line(s: &Status) -> String {
-    if !s.logged_in {
+    if s.outdated.is_some() {
+        t("status_outdated").to_string()
+    } else if !s.logged_in {
         t("status_logged_out").to_string()
     } else if !s.wow_dir_valid {
         t("status_no_wow").to_string()
@@ -346,9 +354,13 @@ async fn worker(app: AppHandle, shared: Arc<Shared>) {
         publish(&app);
         let result = engine::sync_once(&Api::new(&server), &token, wow_dir.as_deref(), &mut state, false).await;
         last_poll = now_secs();
+        let mut tell_outdated = false;
         {
             let mut inner = shared.inner.lock().unwrap();
             inner.syncing = false;
+            if !matches!(result, Err(SyncError::Api(ApiError::Outdated { .. }))) {
+                inner.outdated = None;
+            }
             match result {
                 Ok(report) => {
                     if inner.config.notifications {
@@ -368,12 +380,25 @@ async fn worker(app: AppHandle, shared: Arc<Shared>) {
                     store_token(&server, None);
                     inner.last_error = Some(t("error_session_expired").to_string());
                 }
+                Err(SyncError::Api(ApiError::Outdated { min_version })) => {
+                    // Told once; the window and the tray say it until the app is updated.
+                    tell_outdated = inner.outdated.is_none();
+                    inner.last_error = Some(outdated_message(&min_version));
+                    inner.outdated = Some(min_version);
+                }
                 Err(SyncError::NoWowDir) => inner.last_error = Some(t("status_no_wow").to_string()),
                 Err(e) => inner.last_error = Some(e.to_string()),
             }
         }
+        if tell_outdated {
+            let _ = app.notification().builder().title(t("notif_outdated_title")).body(t("notif_outdated")).show();
+        }
         publish(&app);
     }
+}
+
+fn outdated_message(min_version: &str) -> String {
+    t("error_outdated").replace("{version}", VERSION).replace("{min}", min_version)
 }
 
 // ---------------------------------------------------------------------------
@@ -428,7 +453,10 @@ async fn login(app: AppHandle, shared: SharedState<'_>) -> Result<Status, String
     let server = shared.inner.lock().unwrap().config.server_url.clone();
     let api = Api::new(&server);
     let token = login::browser_login(&app, &api).await?;
-    let me = api.me(&token).await.map_err(|e| e.to_string())?;
+    let me = api.me(&token).await.map_err(|e| match e {
+        ApiError::Outdated { min_version } => outdated_message(&min_version),
+        e => e.to_string(),
+    })?;
     store_token(&server, Some(&token));
     {
         let mut inner = shared.inner.lock().unwrap();
@@ -490,6 +518,11 @@ fn set_install_addon(app: AppHandle, shared: SharedState, enabled: bool) -> Stat
         shared.wake.notify_one();
     }
     shared.status(&app)
+}
+
+#[tauri::command]
+fn open_update(app: AppHandle) {
+    let _ = app.opener().open_url(UPDATE_URL, None::<&str>);
 }
 
 #[tauri::command]
@@ -582,7 +615,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
-            get_status, set_wow_dir, set_server_url, login, logout, sync_now, set_autostart, set_notifications, set_install_addon, open_site
+            get_status, set_wow_dir, set_server_url, login, logout, sync_now, set_autostart, set_notifications, set_install_addon, open_update, open_site
         ])
         .on_window_event(|window, event| {
             // Closing the window keeps the app running in the notification area.
@@ -617,6 +650,7 @@ pub fn run() {
                     unknown_characters: vec![],
                     addon_newer: false,
                     addon_error: None,
+                    outdated: None,
                 }),
                 wake: tokio::sync::Notify::new(),
                 config_dir,

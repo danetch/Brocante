@@ -36,6 +36,10 @@ pub fn t(key: &str) -> &'static str {
         "notif_addon_installed" => if fr { "Version {version}. Lancez le jeu, ou tapez /reload s'il est ouvert." } else { "Version {version}. Start the game, or type /reload if it is running." },
         "notif_addon_updated_title" => if fr { "Addon Brocante mis à jour" } else { "Brocante addon updated" },
         "notif_addon_updated" => if fr { "Version {version}. En jeu : /reload pour l'utiliser." } else { "Version {version}. In game: /reload to use it." },
+        "status_outdated" => if fr { "Mise à jour de l'app nécessaire" } else { "App update required" },
+        "error_outdated" => if fr { "Cette version de l'app ({version}) n'est plus acceptée par le serveur (minimum {min}) : mettez-la à jour." } else { "This version of the app ({version}) is no longer accepted by the server (minimum {min}): please update it." },
+        "notif_outdated_title" => if fr { "Mettez à jour Brocante" } else { "Please update Brocante" },
+        "notif_outdated" => if fr { "Cette version de l'app est trop ancienne : la synchronisation est arrêtée. Ouvrez les réglages pour la mettre à jour." } else { "This version of the app is too old: synchronization has stopped. Open the settings to update it." },
         _ => "?",
     }
 }

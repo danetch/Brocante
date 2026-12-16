@@ -8,6 +8,9 @@ use std::time::Duration;
 pub enum ApiError {
     #[error("not logged in, or the session has expired")]
     Unauthorized,
+    /// The server no longer accepts this version of the app (HTTP 426).
+    #[error("this version of the app is too old (minimum {min_version})")]
+    Outdated { min_version: String },
     #[error("server error {status}: {code}")]
     Server { status: u16, code: String },
     #[error("cannot reach the server: {0}")]
@@ -60,10 +63,17 @@ impl Api {
         }
         if !status.is_success() {
             #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
             struct Body {
                 error: Option<String>,
+                min_version: Option<String>,
             }
-            let code = res.json::<Body>().await.ok().and_then(|b| b.error).unwrap_or_default();
+            let body = res.json::<Body>().await.ok();
+            if status == reqwest::StatusCode::UPGRADE_REQUIRED {
+                let min_version = body.and_then(|b| b.min_version).unwrap_or_default();
+                return Err(ApiError::Outdated { min_version });
+            }
+            let code = body.and_then(|b| b.error).unwrap_or_default();
             return Err(ApiError::Server { status: status.as_u16(), code });
         }
         Ok(res)
