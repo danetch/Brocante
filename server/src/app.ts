@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { authMiddleware, authRoutes, requireUser } from "./auth";
 import { type AppEnv, type Deps, defaultDeps } from "./env";
 import { cancelOrder, catalog, markets, myCharacters, myListings, myOrders, placeOrder, stats, suggest } from "./market";
+import { limitByIp, limitWrites } from "./ratelimit";
 import { sync } from "./sync";
 import { HttpError, appVersion, compareVersions } from "./util";
 
@@ -31,7 +32,9 @@ export function createApp(deps: Deps = defaultDeps) {
         await next();
     });
 
+    app.use("*", limitByIp(deps));
     app.use("*", authMiddleware(deps));
+    app.use("*", limitWrites(deps));
     app.route("/auth", authRoutes(deps));
 
     app.get("/api/health", (c) => c.json({ ok: true }));

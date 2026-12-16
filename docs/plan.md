@@ -167,7 +167,8 @@ requested ──► reserved ──► sent ──► paid
    commandes jamais envoyées).
 7. ✅ Mise en ligne : https://brocante.danetcherry.workers.dev, base D1 `brocante-eu` (Europe de l'Ouest),
    déploiement automatique (`deploy.yml`) à chaque push sur `server/**`. Domaine personnalisé : plus tard.
-8. [ ] Limitation de débit.
+8. ✅ Limitation de débit : liaisons « rate limiting » de Cloudflare (pas d'écriture D1) ; connexion 20/min par IP,
+   lectures `/api/*` 300/min par IP, écritures 30/min par compte ; 429 `rate_limited` + `Retry-After`.
 
 ### Phase 4 — Site web (servi par le même Worker, `server/public/`)
 1. ✅ Connexion Battle.net (cookie de session, requêtes modifiantes limitées à l'origine du site).
@@ -195,11 +196,10 @@ requested ──► reserved ──► sent ──► paid
 ---
 
 ## Prochaines étapes (dans l'ordre)
-1. Test réel à deux comptes avec un membre de la guilde (release `v0.1.0-beta1`), puis relire les SavedVariables
+1. Test réel à deux comptes avec un membre de la guilde (release `v0.1.0-beta2`), puis relire les SavedVariables
    pour vérifier l'enchaînement commande → envoi → paiement.
 2. Phase 2.7 : paquet MSIX et Microsoft Store (compte Partner Center individuel gratuit à créer par danetch).
-3. Phase 3.8 : limitation de débit.
-4. Phase 5 : bêta avec la guilde, puis décisions ci-dessous.
+3. Phase 5 : bêta avec la guilde, puis décisions ci-dessous.
 
 ## À décider pendant la bêta
 - Sanctions automatiques : limiter les acheteurs aux impayés répétés (par ex. 2 en 30 jours → une seule commande

@@ -51,6 +51,11 @@ L'identifiant Battle.net n'est conservé que sous forme de hachage avec clé.
 Le site utilise un cookie (requêtes modifiantes acceptées seulement depuis son origine),
 l'app un jeton `Authorization: Bearer`.
 
+**Limitation de débit** (`src/ratelimit.ts`, limites dans `wrangler.jsonc`, compteurs gérés par Cloudflare, sans
+écriture en base) : connexion (`/auth/login`, `/auth/callback`) 20 par minute et par adresse IP ; requêtes `GET /api/*`
+300 par minute et par adresse IP ; écritures (`POST /api/*` : synchro, commandes, annulations) 30 par minute et par
+compte. Au-delà : `429 {"error": "rate_limited"}` avec `Retry-After: 60`.
+
 **Version de l'app** : l'app compagnon s'annonce avec le User-Agent `BrocanteCompanion/<version>`. Si cette version
 est inférieure à `MIN_APP_VERSION` (`wrangler.jsonc`), toute route `/api/*` répond `426 {"error": "app_outdated",
 "minVersion": "…"}` et l'app invite le joueur à la mettre à jour. Le site n'est pas concerné.

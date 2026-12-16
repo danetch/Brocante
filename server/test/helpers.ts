@@ -15,7 +15,8 @@ export const CONNECTED_REALMS: Record<string, number> = {
     "marecages-de-zangar": 1388,
 };
 
-export function createTestApp() {
+// Rate limiting is off by default in tests (`limit` replaces it).
+export function createTestApp(options: { limit?: Deps["limit"] } = {}) {
     const clock = { now: 1_800_000_000 };
     const accounts = new Map<string, FakeAccount>();
     const calls: string[] = [];
@@ -59,7 +60,7 @@ export function createTestApp() {
         return json({ error: "unexpected" }, 500);
     }) as typeof fetch;
 
-    const deps: Deps = { fetch: fakeFetch, now: () => clock.now };
+    const deps: Deps = { fetch: fakeFetch, now: () => clock.now, limit: options.limit ?? (async () => true) };
     const app = createApp(deps);
 
     const request = (path: string, init: RequestInit = {}) => app.request(path, init, env);
