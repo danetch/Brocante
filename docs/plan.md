@@ -193,6 +193,19 @@ requested ──► reserved ──► sent ──► paid
   (pas de CurseForge / Wago, décision prise).
 - Documentation utilisateur FR / EN.
 
+### Plus tard, seulement quand ce sera nécessaire — Version macOS
+Pas de joueur Mac pour la bêta : à faire seulement si des joueurs Mac le demandent. Le Microsoft Store ne
+couvre que Windows ; le Mac demande sa propre compilation et son propre canal.
+- Compilation Mac par Tauri sur un runner macOS de GitHub Actions (`.dmg` universel Intel + Apple Silicon) ;
+  la détection de WoW connaît déjà `/Applications/World of Warcraft`. À vérifier : démarrage avec la session,
+  icône dans la barre des menus, notifications, test réel avec un joueur Mac.
+- Canal retenu : **téléchargement direct signé « Developer ID » et notarisé** (Apple Developer Program, 99 USD/an ;
+  la notarisation est un contrôle automatique de quelques minutes, intégrable au workflow Release). Mises à jour
+  par le module de mise à jour de Tauri (clé de signature à part). Sans signature, macOS Sequoia oblige à passer
+  par Réglages > Confidentialité et sécurité > « Ouvrir quand même » : tolérable pour quelques testeurs, pas plus.
+- Mac App Store écarté : relecture humaine, app en sandbox (choix du dossier WoW par le joueur), risque de refus
+  parce que l'app installe l'addon dans le dossier d'une autre application.
+
 ---
 
 ## Prochaines étapes (dans l'ordre)
